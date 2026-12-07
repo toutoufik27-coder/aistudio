@@ -7,7 +7,7 @@ Master version: 0.2.2 — path: `studio skill` (copies in `.claude/`: 0.2.1)
 Format, runtime, genre, tone: (not set)
 Audience: (not set)
 Visual style, 2D or 3D: (not set)
-Production method, tools, time budget: (not set)
+Production method, tools, time budget: code-built 3D (three.js + Remotion); no voice or narration; Blender postponed (user, 2026-12-07)
 
 ## Video table
 
