@@ -177,9 +177,12 @@ function updateScarf(s) {
   });
 }
 // inked outline for skinned meshes (inverted hull pushed along the skinned normal)
+const LOOSE_SH = [];
+const looseGLSL = sh => { sh.uniforms.uT = { value: 0 }; LOOSE_SH.push(sh);
+  sh.vertexShader = 'uniform float uT; attribute float loose;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * loose * (0.05 + 0.014 * sin(uT * 17.0 + position.y * 22.0));'); };
 function inkSkinned(mesh, width) {
   const mat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-  mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${width.toFixed(4)} * OWV;`).replace('void main() {', (mesh.geometry.attributes.ow ? 'attribute float ow;\n#define OWV ow\n' : '#define OWV 1.0\n') + 'void main() {'); };
+  mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${width.toFixed(4)} * OWV;`).replace('void main() {', (mesh.geometry.attributes.ow ? 'attribute float ow;\n#define OWV ow\n' : '#define OWV 1.0\n') + 'void main() {'); if (mesh.geometry.attributes.loose) looseGLSL(sh); };
   const o = new THREE.SkinnedMesh(mesh.geometry, mat); o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false;
   if (mesh.morphTargetInfluences) o.morphTargetInfluences = mesh.morphTargetInfluences;
   mesh.parent.add(o); o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale);
@@ -239,7 +242,7 @@ function frame(f) {
     const op = 0.5 * clamp(1 - a / 1.1); if (op > 0) put(V3(rootX(LANDT) + Math.cos(ang) * d, 0.12 + a * 0.4 * rr(), Math.sin(ang) * d * 0.5), 0.3 + a * 0.7, op); } }
   for (; pi < PUFFS.length; pi++) PUFFS[pi].visible = false;
   for (const sm of SMOKE) { const { x: sx, z, i } = sm.userData; sm.position.set(sx + Math.sin(s * 0.6 + i * 0.9) * i * 0.8 + i * 1.2, 2 + i * 4.2, z); sm.scale.setScalar(6 + i * 2.2); }
-  updateScarf(s);
+  updateScarf(s); for (const sh of LOOSE_SH) sh.uniforms.uT.value = s;
   renderer.render(scene, cam);
   g.drawImage(renderer.domElement, 0, 0);
   // overlays
@@ -312,6 +315,20 @@ function buildHair() {
   }
 }
 
+// scar across the right side of the mouth; a long black staff with a short blade, slung across the back
+function buildGear() {
+  const H = MB.Head.getWorldPosition(new THREE.Vector3()), up = V3(0, 1, 0);
+  const scarM = new THREE.MeshBasicMaterial({ color: 0xd7a08f });
+  const scar = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.034, 6), scarM);
+  scar.position.copy(H).add(V3(0.1, 0.018, -0.02)); scar.quaternion.setFromUnitVectors(up, V3(-0.1, 1, 0.3).normalize()); scene.add(scar); MB.Head.attach(scar);
+  const C = MB.spine_03.getWorldPosition(new THREE.Vector3()), staff = new THREE.Group();
+  const pole = inked(new THREE.CylinderGeometry(0.017, 0.017, 1.7, 8), toon(0x15151a), 1.25); staff.add(pole);
+  const wrap = inked(new THREE.CylinderGeometry(0.022, 0.022, 0.32, 8), toon(0xa81e22), 1.2); wrap.position.y = -0.35; staff.add(wrap);
+  const bladeG = new THREE.ConeGeometry(0.035, 0.3, 4); bladeG.scale(1, 1, 0.25);
+  const blade = inked(bladeG, toon(0xc9d3de), 1.12); blade.position.y = 1.0; staff.add(blade);
+  staff.position.copy(C).add(V3(-0.17, 0.02, 0)); staff.quaternion.setFromUnitVectors(up, V3(0, 1, -0.75).normalize()); scene.add(staff); MB.spine_03.attach(staff);
+}
+
 // ---------- original male hero (Quaternius CC0 base body, same skeleton as the motion library) ----------
 // Look: tall muscular fighter, black tight short-sleeve shirt, loose charcoal trousers, black shoes, black hair, scar at the mouth.
 async function loadMale() {
@@ -324,7 +341,7 @@ async function loadMale() {
     if (/Hair/.test(name)) { m.material = new THREE.MeshToonMaterial({ color: 0x2a2a30, map: old.map, gradientMap: grad }); continue; }
     if (/Eye/.test(name)) { m.material = new THREE.MeshToonMaterial({ map: old.map, gradientMap: grad }); continue; }
     // body: colour regions by the dominant bone of each vertex
-    const bones = m.skeleton.bones.map(x => x.name), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, col = new Float32Array(si.count * 3), cl = new Float32Array(si.count), ow = new Float32Array(si.count);
+    const bones = m.skeleton.bones.map(x => x.name), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, col = new Float32Array(si.count * 3), cl = new Float32Array(si.count), ow = new Float32Array(si.count), lo = new Float32Array(si.count);
     for (let i = 0; i < si.count; i++) {
       let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
       const n = bones[best] || '';
@@ -333,19 +350,22 @@ async function loadMale() {
       else if (/^(pelvis|thigh|calf)/.test(n)) c = [0.2, 0.21, 0.24];                   // loose charcoal trousers
       else if (/^(spine|clavicle|upperarm)/.test(n)) c = [0.035, 0.035, 0.045];         // tight black shirt, short sleeves
       if (c) { col.set(c, i * 3); cl[i] = 1; }
-      ow[i] = /^(Head|neck)/.test(n) ? 0.15 : 1;                                        // thin outline on the face
+      ow[i] = /^(Head|neck)/.test(n) ? 0.15 : 1;
+      const y = m.geometry.attributes.position.getY(i);                                 // wide trousers, gathered at the ankle
+      lo[i] = /^calf/.test(n) ? clamp((y - 0.1) / 0.12) : /^thigh/.test(n) ? 0.8 : /^pelvis/.test(n) ? 0.35 : 0;                                        // thin outline on the face
     }
-    m.geometry.setAttribute('clothCol', new THREE.BufferAttribute(col, 3)); m.geometry.setAttribute('cloth', new THREE.BufferAttribute(cl, 1)); m.geometry.setAttribute('ow', new THREE.BufferAttribute(ow, 1));
+    m.geometry.setAttribute('clothCol', new THREE.BufferAttribute(col, 3)); m.geometry.setAttribute('cloth', new THREE.BufferAttribute(cl, 1)); m.geometry.setAttribute('ow', new THREE.BufferAttribute(ow, 1)); m.geometry.setAttribute('loose', new THREE.BufferAttribute(lo, 1));
     m.material = new THREE.MeshToonMaterial({ map: old.map, color: new THREE.Color(1.1, 1.04, 1.0), gradientMap: grad });
     m.material.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute vec3 clothCol; attribute float cloth; varying vec3 vCC; varying float vCl;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCC = clothCol; vCl = cloth;');
+      looseGLSL(sh);
       sh.fragmentShader = 'varying vec3 vCC; varying float vCl;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vCC, vCl);'); };
   }
   meshes.filter(o => !/Eye/.test(o.name)).forEach(o => inkSkinned(o, 0.012));
   charRoot = new THREE.Group(); charRoot.add(root); charRoot.rotation.y = Math.PI / 2; scene.add(charRoot);
   root.updateMatrixWorld(true);
   const headY = MB.Head.getWorldPosition(new THREE.Vector3()).y; root.scale.multiplyScalar(1.86 * 0.92 / headY);
-  charRoot.updateMatrixWorld(true); buildHair();
+  charRoot.updateMatrixWorld(true); buildHair(); applyPose(sample('Idle_Loop', 0), 0); charRoot.updateMatrixWorld(true); buildGear();
   window.DEBUG = { male: true, headY, meshes: meshes.map(m => m.material.name || m.name) };
   await document.fonts.load('900 100px "Inter Display"');
   window.seek = frame; window.READY = true;
