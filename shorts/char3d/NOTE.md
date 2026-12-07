@@ -7,3 +7,10 @@ The approved 9-shot multi-angle edit from `shorts/char-lab`, with a 3D toon char
 - Motion: `models/ual.glb` from github.com/hh-hang/three-player-controller (example assets). It is the Universal Animation Library mannequin (Quaternius, stated CC0 by its author); licence not verified from this repo. Clips are retargeted to the VRM humanoid in `main.js`.
 - Models are not in git (`.gitignore`); copy them again from those repositories.
 - Found in the research of the 20 newest 3D-character repos with 100+ stars (safety-scanned, nothing run).
+
+## Male hero (2026-12-07)
+
+- `HERO=male node render.cjs out/hero-male.mp4` renders the original male fighter (tall, muscular, black tight shirt, charcoal trousers, short messy black hair built in code).
+- Body: `models/male/` = Quaternius "Universal Base Characters", `Superhero_Male_FullBody` (gltf + textures), copied from github.com/ryanfitzpatrickio/threejs-playground (`assets-source/universal-base-characters/gltf`). Quaternius states these are CC0; not verified from that repo. Same skeleton as the motion library, so the clips play without retargeting.
+- Rejected male sources (licence metadata forbids commercial use, modification or violence): memelotsqui/character-assets "neurohacker" (Webaverse), m3-org/loot-assets "anata". VRoid AvatarSample_B is permissive but female.
+- The design is an original archetype, not a copy of any anime character (the user asked for a known character; declined for copyright).

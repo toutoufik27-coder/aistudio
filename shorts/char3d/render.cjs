@@ -9,7 +9,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applicatio
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const pg = await b.newPage({ viewport: { width: 540, height: 960 } }); const errs = [];
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html?render`);
+  await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html?render${process.env.HERO ? '&hero=' + process.env.HERO : ''}`);
   await pg.waitForFunction('window.READY===true || window.LOADERR', null, { timeout: 120000 });
   const le = await pg.evaluate('window.LOADERR'); if (le) { console.error('LOAD', le, errs); process.exit(1); }
   console.log(JSON.stringify(await pg.evaluate('window.DEBUG')));
