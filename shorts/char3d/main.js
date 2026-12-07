@@ -141,6 +141,45 @@ function applyPose(pose, s) {
 const J = {};
 function readJoints() { for (const k of ['head', 'chest', 'hips', 'rightHand', 'leftFoot']) J[k] = vrm.humanoid.getRawBoneNode(k).getWorldPosition(new THREE.Vector3()); }
 
+// ---------- signature red scarf (ring + two flying tails), ink outlines ----------
+const SCARF_RED = toon(0xc8161f); SCARF_RED.side = THREE.DoubleSide;
+const scarfRing = inked(new THREE.TorusGeometry(0.075, 0.035, 8, 20), SCARF_RED, 1.0);
+scarfRing.children[0].scale.setScalar(1.12); scene.add(scarfRing);
+const TAILS = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), SCARF_RED), o = new THREE.Mesh(new THREE.BufferGeometry(), inkMat); scene.add(o, m); return { m, o }; });
+const RING = 8, NPT = 12;
+function ribbon(geo, pts, w0, th, grow) {
+  const pos = new Float32Array(pts.length * RING * 3), idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+    let side = new THREE.Vector3(0, 1, 0).cross(t); if (side.lengthSq() < 1e-4) side.set(0, 0, 1); side.normalize(); const nrm = t.clone().cross(side).normalize();
+    const w = w0 * (1 - 0.55 * i / (pts.length - 1)) + grow, h = th + grow;
+    for (let k = 0; k < RING; k++) { const a = k / RING * Math.PI * 2, p = pts[i].clone().addScaledVector(side, Math.cos(a) * w).addScaledVector(nrm, Math.sin(a) * h); pos.set([p.x, p.y, p.z], (i * RING + k) * 3); }
+  }
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < RING; k++) { const a = i * RING + k, b = i * RING + (k + 1) % RING; idx.push(a, b, a + RING, b, b + RING, a + RING); }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); geo.attributes.position.needsUpdate = true; geo.computeBoundingSphere();
+}
+const speedAt = s => Math.abs(rootX(s + 0.02) - rootX(s - 0.02)) / 0.04;
+function updateScarf(s) {
+  const neck = vrm.humanoid.getRawBoneNode('neck').getWorldPosition(new THREE.Vector3()), chest = J.chest, up = neck.clone().sub(chest).normalize();
+  const c = neck.clone().lerp(chest, 0.25); scarfRing.position.copy(c); scarfRing.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+  const sp = clamp(speedAt(s) / 7 + (airY(s) > 0 ? 0.7 : 0)), wind = 0.6 + 0.5 * sp, droop = lerp(0.85, 0.08, sp);
+  TAILS.forEach(({ m, o }, n) => {
+    const off = n ? -0.035 : 0.035, pts = [c.clone().add(V3(-0.07, -0.01, off))];
+    for (let i = 1; i < NPT; i++) { const a = droop + 0.42 * wind * Math.sin(s * 14 - i * 0.8 + n * 1.7) * (i / NPT);
+      const d = V3(-Math.cos(a), -Math.sin(a), 0.28 * Math.sin(s * 8.5 - i * 0.65 + n * 2.3) * (i / NPT) + off * 1.5).normalize();
+      pts.push(pts[i - 1].clone().addScaledVector(d, n ? 0.105 : 0.125)); }
+    ribbon(m.geometry, pts, 0.07, 0.012, 0); ribbon(o.geometry, pts, 0.07, 0.012, 0.011); o.renderOrder = 0; m.renderOrder = 1;
+  });
+}
+// inked outline for skinned meshes (inverted hull pushed along the skinned normal)
+function inkSkinned(mesh, width) {
+  const mat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${width.toFixed(4)};`); };
+  const o = new THREE.SkinnedMesh(mesh.geometry, mat); o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false;
+  if (mesh.morphTargetInfluences) o.morphTargetInfluences = mesh.morphTargetInfluences;
+  mesh.parent.add(o); o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale);
+}
+
 // ---------- the approved cut: 9 shots in 10 s (cameras from char-lab) ----------
 const SHOTS = [
   { a: 0.0, b: 1.1, s0: 0.0, rate: 0.9, fx: 'glint', cam: (u, x) => [J.head.clone().add(V3(0.62 - 0.12 * u, -0.05, 0.16)), J.head.clone().add(V3(0, 0.0, 0)), 30, -0.07] },
@@ -195,11 +234,14 @@ function frame(f) {
     const op = 0.5 * clamp(1 - a / 1.1); if (op > 0) put(V3(rootX(LANDT) + Math.cos(ang) * d, 0.12 + a * 0.4 * rr(), Math.sin(ang) * d * 0.5), 0.3 + a * 0.7, op); } }
   for (; pi < PUFFS.length; pi++) PUFFS[pi].visible = false;
   for (const sm of SMOKE) { const { x: sx, z, i } = sm.userData; sm.position.set(sx + Math.sin(s * 0.6 + i * 0.9) * i * 0.8 + i * 1.2, 2 + i * 4.2, z); sm.scale.setScalar(6 + i * 2.2); }
+  updateScarf(s);
   renderer.render(scene, cam);
   g.drawImage(renderer.domElement, 0, 0);
   // overlays
   if (sh.fx === 'speed') speedLines(f);
   if (sh.fx === 'focus') { const c = scr(J.chest); if (c) focusLines(f, c.x, c.y, 520, 0.22); }
+  if (f >= PUNCH_F && f < PUNCH_F + 0.45) { const c = scr(J.rightHand); if (c) { const t = (f - PUNCH_F) / 0.45; focusLines(f, c.x, c.y, 260 + 500 * t, 0.45 * (1 - t));
+    g.strokeStyle = `rgba(255,250,235,${0.9 * (1 - t)})`; g.lineWidth = 26 * (1 - t) + 4; g.beginPath(); g.ellipse(c.x, c.y, 60 + 520 * easeOut(t), 40 + 360 * easeOut(t), -0.3, 0, 7); g.stroke(); } }
   if (sh.fx === 'hero' && f < 8.2) { const c = scr(J.head); if (c) focusLines(f, c.x, c.y, 600, 0.3 * clamp((8.2 - f) / 0.3)); }
   if (sh.fx === 'glint') { const t = s - 0.45; if (t > 0 && t < 0.3) { const E = scr(J.head.clone().add(V3(0.08, 0.02, 0.03))); if (E) { const k = Math.sin(t / 0.3 * Math.PI) * 260;
     g.fillStyle = '#fffdf0'; g.beginPath(); g.moveTo(E.x - k, E.y); g.lineTo(E.x, E.y - k * 0.12); g.lineTo(E.x + k, E.y); g.lineTo(E.x, E.y + k * 0.12); g.closePath(); g.fill();
@@ -218,9 +260,12 @@ function frame(f) {
   vrm = gv.userData.vrm; VRMUtils.rotateVRM0(vrm);
   vrm.scene.traverse(o => { o.frustumCulled = false; });
   // our outfit: navy jacket top, dark olive shorts (MToon lit + shade colours)
-  const TINT = { Tops_01_CLOTH: [0x2c4f86, 0x15243f], Bottoms_01_CLOTH: [0x3d3a2c, 0x1f1d15], Shoes_01_CLOTH: [0x7a2a1e, 0x3a120c] };
+  const TINT = { Hair: [0x7a4a3c, 0x3a1c18], Tops_01_CLOTH: [0x2c4f86, 0x15243f], Bottoms_01_CLOTH: [0x3d3a2c, 0x1f1d15], Shoes_01_CLOTH: [0x7a2a1e, 0x3a120c] };
   vrm.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { const k = Object.keys(TINT).find(n => m.name.startsWith(n)); if (!k) continue;
-    m.color?.setHex(TINT[k][0]); if (m.shadeColorFactor) m.shadeColorFactor.setHex(TINT[k][1]); if (m.map && m.color) m.map = null; m.needsUpdate = true; } });
+    m.color?.setHex(TINT[k][0]); if (m.shadeColorFactor) m.shadeColorFactor.setHex(TINT[k][1]); if (m.map && m.color && k !== 'Hair') m.map = null; m.needsUpdate = true; } });
+  vrm.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (m.parametricRimColorFactor) { m.parametricRimColorFactor.setRGB(1.0, 0.55, 0.3); m.parametricRimFresnelPowerFactor = 3.5; m.parametricRimLiftFactor = 0.05; } } });
+  const skinned = []; vrm.scene.traverse(o => { if (o.isSkinnedMesh && ![].concat(o.material).some(m => /FACE|EYE|Face_/.test(m.name))) skinned.push(o); });
+  skinned.forEach(o => inkSkinned(o, 0.0055));
   charRoot = new THREE.Group(); charRoot.add(vrm.scene); charRoot.rotation.y = Math.PI / 2; scene.add(charRoot);
   vrm.scene.updateMatrixWorld(true);
   const headY = vrm.humanoid.getNormalizedBoneNode('head').getWorldPosition(new THREE.Vector3()).y;
