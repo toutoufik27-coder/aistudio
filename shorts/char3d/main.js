@@ -551,27 +551,29 @@ function buildHair() {
   const H = MB.Head.getWorldPosition(new THREE.Vector3()), up = V3(0, 1, 0), fw = V3(1, 0, 0), sd = V3(0, 0, 1);
   const c = H.clone().addScaledVector(up, 0.115).addScaledVector(fw, 0.0), R = 0.112, hair = toon(0x1c1c22), r = rnd(21);
   const cap = inked(new THREE.SphereGeometry(R, 24, 14, 0, Math.PI * 2, 0, 1.25), hair, 1.06);
-  cap.position.copy(c).addScaledVector(up, 0.012).addScaledVector(fw, -0.012); cap.rotation.z = 0.32; scene.add(cap); MB.Head.attach(cap);
+  cap.position.copy(c).addScaledVector(up, 0.012).addScaledVector(fw, -0.012); cap.rotation.z = 0.2; scene.add(cap); MB.Head.attach(cap);
   const cone = new THREE.ConeGeometry(1, 1, 5); cone.translate(0, 0.5, 0);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 70; i++) {
     const th = r() * 1.35, ph = r() * Math.PI * 2, d = V3(Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th));
     const n = d.x * 1 > 0.55 ? null : d; if (!n) continue;                                  // keep the face clear
-    const dir = n.clone().add(V3(-0.55, 0.25, 0)).normalize(), L = 0.05 + r() * 0.06, w = 0.022 + r() * 0.014;
+    const dir = n.clone().add(V3(-0.35, -0.2, 0)).normalize(), L = 0.035 + r() * 0.035, w = 0.026 + r() * 0.014;   // short, messy, lying down
     const m = inked(cone, hair, 1.12); m.scale.set(w, L, w);
     m.position.copy(c).addScaledVector(n, R * 0.92); m.quaternion.setFromUnitVectors(up, dir); scene.add(m); MB.Head.attach(m);
   }
-  for (const z of [-0.05, -0.015, 0.02, 0.055]) {                                         // a few strands over the forehead
-    const m = inked(cone, hair, 1.12); m.scale.set(0.018, 0.045, 0.018);
-    m.position.copy(c).addScaledVector(fw, 0.08).addScaledVector(up, 0.06).addScaledVector(sd, z); m.quaternion.setFromUnitVectors(up, V3(0.45, -1, z * 3).normalize()); scene.add(m); MB.Head.attach(m);
+  for (const z of [-0.06, -0.035, -0.01, 0.015, 0.04, 0.065]) {                                         // a few strands over the forehead
+    const m = inked(cone, hair, 1.12); m.scale.set(0.02, 0.06 + Math.abs(Math.sin(z * 90)) * 0.02, 0.02);
+    m.position.copy(c).addScaledVector(fw, 0.08).addScaledVector(up, 0.06).addScaledVector(sd, z); m.quaternion.setFromUnitVectors(up, V3(0.35, -1, z * 4).normalize()); scene.add(m); MB.Head.attach(m);
   }
 }
 
 // scar across the right side of the mouth; a long black staff with a short blade, slung across the back
 function buildGear() {
   const H = MB.Head.getWorldPosition(new THREE.Vector3()), up = V3(0, 1, 0);
-  const scarM = new THREE.MeshBasicMaterial({ color: 0xd7a08f });
-  const scar = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.034, 6), scarM);
-  scar.position.copy(H).add(V3(0.1, 0.018, -0.02)); scar.quaternion.setFromUnitVectors(up, V3(-0.1, 1, 0.3).normalize()); scene.add(scar); MB.Head.attach(scar);
+  const scarM = new THREE.MeshBasicMaterial({ color: 0xe8ab9b });
+  const scar = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.003, 0.02, 6), scarM);
+  { const o = H.clone().add(V3(0.6, 0.004, 0.03)), rc = new THREE.Raycaster(o, V3(-1, 0, 0), 0, 1); let best = null;   // stick the scar on the skin surface
+    charRoot.traverse(m => { if (m.isSkinnedMesh && !/Eye/.test(m.name)) for (const h of rc.intersectObject(m, false)) if (!best || h.distance < best.distance) best = h; });
+    scar.position.copy(best ? best.point.add(V3(-0.0008, 0, 0)) : H.clone().add(V3(0.118, 0.012, 0.02))); window.SCARHIT = best ? best.point.toArray() : null; } scar.quaternion.setFromUnitVectors(up, V3(-0.4, 1, -0.25).normalize()); scene.add(scar); MB.Head.attach(scar);   // across the right corner of the mouth
   const C = MB.spine_03.getWorldPosition(new THREE.Vector3()), staff = new THREE.Group();
   const pole = inked(new THREE.CylinderGeometry(0.017, 0.017, 1.7, 8), toon(0x15151a), 1.25); staff.add(pole);
   const wrap = inked(new THREE.CylinderGeometry(0.022, 0.022, 0.32, 8), toon(0xa81e22), 1.2); wrap.position.y = -0.35; staff.add(wrap);
@@ -581,7 +583,7 @@ function buildGear() {
 }
 
 // ---------- original male hero (Quaternius CC0 base body, same skeleton as the motion library) ----------
-// Look: tall muscular fighter, black tight short-sleeve shirt, loose charcoal trousers, black shoes, black hair, scar at the mouth.
+// Look: tall muscular fighter, black tight short-sleeve shirt, loose light-grey trousers, black shoes, black hair, scar at the mouth.
 async function loadMale() {
   const [gm, gu] = await Promise.all([new GLTFLoader().loadAsync('models/male/Superhero_Male_FullBody.gltf'), new GLTFLoader().loadAsync('models/ual.glb')]);
   setupUal(gu);
@@ -598,7 +600,7 @@ async function loadMale() {
       const n = bones[best] || '';
       let c = null;
       if (/^(foot|ball)/.test(n)) c = [0.06, 0.06, 0.07];                               // black shoes
-      else if (/^(pelvis|thigh|calf)/.test(n)) c = [0.2, 0.21, 0.24];                   // loose charcoal trousers
+      else if (/^(pelvis|thigh|calf)/.test(n)) c = [0.72, 0.72, 0.7];                   // loose light-grey trousers
       else if (/^(spine|clavicle|upperarm)/.test(n)) c = [0.035, 0.035, 0.045];         // tight black shirt, short sleeves
       if (c) { col.set(c, i * 3); cl[i] = 1; }
       ow[i] = /^(Head|neck)/.test(n) ? 0.15 : 1;
@@ -617,7 +619,7 @@ async function loadMale() {
   root.updateMatrixWorld(true);
   const headY = MB.Head.getWorldPosition(new THREE.Vector3()).y; root.scale.multiplyScalar(1.86 * 0.92 / headY);
   charRoot.updateMatrixWorld(true); buildHair(); applyPose(sample('Idle_Loop', 0), 0); charRoot.updateMatrixWorld(true); buildGear();
-  window.DEBUG = { male: true, headY, meshes: meshes.map(m => m.material.name || m.name) };
+  window.DEBUG = { male: true, headY, scar: window.SCARHIT, head: MB.Head.getWorldPosition(new THREE.Vector3()).toArray(), meshes: meshes.map(m => m.material.name || m.name) };
   await document.fonts.load('900 100px "Inter Display"');
   window.seek = frame; window.READY = true;
   if (!location.search.includes('render')) { const t0 = performance.now(); (function loop() { frame(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); })(); }
