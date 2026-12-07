@@ -556,6 +556,8 @@ function buildHair() {
   const c = H.clone().addScaledVector(up, 0.115).addScaledVector(fw, 0.0), R = 0.112, hair = toon(0x1c1c22), r = rnd(21);
   const cap = inked(new THREE.SphereGeometry(R, 24, 14, 0, Math.PI * 2, 0, 1.25), hair, 1.06);
   cap.position.copy(c).addScaledVector(up, 0.012).addScaledVector(fw, -0.012); cap.rotation.z = 0.2; scene.add(cap); MB.Head.attach(cap);
+  const cap2 = inked(new THREE.SphereGeometry(R * 1.1, 24, 10, 0, Math.PI * 2, 0, 0.95), hair, 1.06);   // front cap: closes the forehead gap above the fringe
+  cap2.position.copy(c).addScaledVector(fw, 0.005); cap2.rotation.z = -0.55; scene.add(cap2); MB.Head.attach(cap2);
   const cone = new THREE.ConeGeometry(1, 1, 5); cone.translate(0, 0.5, 0);
   for (let i = 0; i < 70; i++) {
     const th = r() * 1.35, ph = r() * Math.PI * 2, d = V3(Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th));
@@ -564,9 +566,9 @@ function buildHair() {
     const m = inked(cone, hair, 1.12); m.scale.set(w, L, w);
     m.position.copy(c).addScaledVector(n, R * 0.92); m.quaternion.setFromUnitVectors(up, dir); scene.add(m); MB.Head.attach(m);
   }
-  for (const z of [-0.06, -0.035, -0.01, 0.015, 0.04, 0.065]) {                                         // a few strands over the forehead
-    const m = inked(cone, hair, 1.12); m.scale.set(0.02, 0.06 + Math.abs(Math.sin(z * 90)) * 0.02, 0.02);
-    m.position.copy(c).addScaledVector(fw, 0.08).addScaledVector(up, 0.06).addScaledVector(sd, z); m.quaternion.setFromUnitVectors(up, V3(0.35, -1, z * 4).normalize()); scene.add(m); MB.Head.attach(m);
+  for (const z of [-0.07, -0.05, -0.03, -0.012, 0.012, 0.03, 0.05, 0.07]) {   // fringe parted in the middle, hanging to the brows                                         // a few strands over the forehead
+    const m = inked(cone, hair, 1.12); m.scale.set(0.024, 0.05 + Math.abs(Math.sin(z * 90)) * 0.02, 0.02);
+    m.position.copy(c).addScaledVector(fw, 0.085).addScaledVector(up, 0.07).addScaledVector(sd, z); m.quaternion.setFromUnitVectors(up, V3(0.3, -1, Math.sign(z) * (0.25 + Math.abs(z) * 4)).normalize()); scene.add(m); MB.Head.attach(m);
   }
 }
 
