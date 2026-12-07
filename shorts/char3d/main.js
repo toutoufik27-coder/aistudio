@@ -220,7 +220,8 @@ const EPI = [
   { a: 0.0, b: 1.5, s0: 0.0, rate: 0.8, fx: 'glint', cam: SHOTS[0].cam },
   { a: 1.5, b: 3.0, s0: 0.2, rate: 0.5, fx: 'meter', cam: camIdle(1.9, 0.3, 1.2, 1.05, 50, 0.05) },
   { a: 3.0, b: 4.8, s0: 2.6, rate: 1.0, fx: 'speed', cam: SHOTS[3].cam },
-  B(4.8, 8.2, 'crowd', ['عالم جوجوتسو', 'الكل عندو طاقة ملعونة']),
+  { a: 4.8, b: 6.6, s0: 0.2, rate: 0.3, rival: { aura: true }, fx: 'tags', txt: ['عالم جوجوتسو', 'الكل عندو طاقة ملعونة'], cam: (u, x) => [V3(3.4 - 0.4 * u, 1.25, -0.62), V3(0, 1.05, -0.62), 44, 0.03] },
+  { a: 6.6, b: 8.2, s0: 0.75, rate: 0.25, rival: { aura: true }, fx: 'tags', cam: (u, x) => [V3(1.5 - 0.15 * u, 1.7, -0.75), V3(0.15, 1.62, -1.25), 34, -0.05] },
   { a: 8.2, b: 10.6, s0: 0.4, rate: 0.3, fx: 'meter', txt: ['توجي', 'الطاقة: صفر'], cam: camIdle(1.25, 1.45, -1.0, 1.4, 40, -0.04) },
   B(10.6, 16.4, 'scale', ['القيد السماوي', 'ياخذ حاجة… ويعطي حاجة']),
   { a: 16.4, b: 18.2, s0: 1.95, rate: 1.0, cam: SHOTS[2].cam },
@@ -229,8 +230,8 @@ const EPI = [
   B(24.6, 27.6, 'barrier', ['حاجز المدرسة', 'ما كشفوش']),
   { a: 27.6, b: 29.2, s0: 4.2, rate: 0.5, fx: 'focus', cam: SHOTS[5].cam },
   { a: 29.2, b: 30.6, s0: 5.22, rate: 0.8, cam: SHOTS[7].cam },
-  { a: 30.6, b: 32.2, s0: 6.02, rate: 1.0, fx: 'hero', cam: SHOTS[8].cam },
-  B(32.2, 33.4, 'gojo'),
+  { a: 30.6, b: 32.2, s0: 6.02, rate: 1.0, fx: 'hero', rival: { fight: true }, cam: (u, x) => { const e = ease(u), m = rootX(6.7) + 0.4; return [V3(m + 0.3 * e, lerp(0.9, 1.15, e), lerp(3.3, 2.7, e)), V3(m, 1.15, 0), 40, lerp(0.05, -0.03, e)]; } },
+  { a: 32.2, b: 33.4, s0: 7.62, rate: 1.0, rival: { fight: true }, fx: 'gojo', cam: (u, x) => [V3(rootX(6.7) + 3.0, 1.0, 3.8), V3(rootX(6.7) + 1.5, 0.45 - 0.1 * u, 0), 44, 0.08] },
   B(33.4, 37.6, 'question', ['فالواقع؟', 'العلم عندو جواب']),
   B(37.6, 45.0, 'limiter', ['الميوستاتين', 'محدّد العضلات']),
   B(45.0, 51.6, 'germany', ['طفل فألمانيا', 'الجين ما يخدمش']),
@@ -483,7 +484,7 @@ function frame(f) {
     const op = 0.5 * clamp(1 - a / 1.1); if (op > 0) put(V3(rootX(LANDT) + Math.cos(ang) * d, 0.12 + a * 0.4 * rr(), Math.sin(ang) * d * 0.5), 0.3 + a * 0.7, op); } }
   for (; pi < PUFFS.length; pi++) PUFFS[pi].visible = false;
   for (const sm of SMOKE) { const { x: sx, z, i } = sm.userData; sm.position.set(sx + Math.sin(s * 0.6 + i * 0.9) * i * 0.8 + i * 1.2, 2 + i * 4.2, z); sm.scale.setScalar(6 + i * 2.2); }
-  updateScarf(s); for (const sh of LOOSE_SH) sh.uniforms.uT.value = s;
+  updateScarf(s); for (const sh of LOOSE_SH) sh.uniforms.uT.value = s; placeRival(f, sh, s);
   renderer.render(scene, cam);
   const FX = sh.fx || '';
   if (FX.includes('freeze')) g.filter = 'grayscale(1) sepia(.5) hue-rotate(170deg) saturate(1.8) contrast(1.15) brightness(.95)';
@@ -503,6 +504,9 @@ function frame(f) {
   if (FX.includes('meter')) meter(f);
   if (FX.includes('freeze')) freezeOverlay(f, sh);
   if (FX.includes('ghosts')) ghostsOverlay(f, sh);
+  if (FX === 'tags' && RB.Head) { const t = f - sh.a, a = scr(J.head.clone().add(V3(0, 0.3, 0))), b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.4, 0)));
+    if (b && t > 0.3) tag(clamp(b.x, 220, W - 220), clamp(b.y, 420, H),  'طاقة ملعونة', '#1b3f9a', '#bfe2ff', 44 * pop(t, 0.3)); if (a && t > 0.8) tag(clamp(a.x, 220, W - 220), clamp(a.y, 420, H), 'توجي: 0', INKC, '#ff5a4a', 50 * pop(t, 0.8)); }
+  if (FX === 'gojo' && RB.Head) { const b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.45, 0))); if (b) tag(clamp(b.x, 260, W - 260), clamp(b.y, 380, H), 'غوجو (صغير)', '#f3e6c8', INKC, 64); }
   paperText(f, sh);
   if (EPISODE) captions(f);
   finish(f);
@@ -584,14 +588,12 @@ function buildGear() {
 
 // ---------- original male hero (Quaternius CC0 base body, same skeleton as the motion library) ----------
 // Look: tall muscular fighter, black tight short-sleeve shirt, loose light-grey trousers, black shoes, black hair, scar at the mouth.
-async function loadMale() {
-  const [gm, gu] = await Promise.all([new GLTFLoader().loadAsync('models/male/Superhero_Male_FullBody.gltf'), new GLTFLoader().loadAsync('models/ual.glb')]);
-  setupUal(gu);
-  const root = gm.scene; root.traverse(o => { o.frustumCulled = false; if (o.isBone || o.name) MB[o.name] = MB[o.name] || o; });
+const HERO_PAL = { hair: 0x2a2a30, shoes: [0.06, 0.06, 0.07], pants: [0.72, 0.72, 0.7], shirt: [0.035, 0.035, 0.045], loose: true };
+function dressMale(root, P) {
   const meshes = []; root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   for (const m of meshes) {
     const old = m.material, name = old.name;
-    if (/Hair/.test(name)) { m.material = new THREE.MeshToonMaterial({ color: 0x2a2a30, map: old.map, gradientMap: grad }); continue; }
+    if (/Hair/.test(name)) { m.material = new THREE.MeshToonMaterial({ color: P.hair, map: old.map, gradientMap: grad }); continue; }
     if (/Eye/.test(name)) { m.material = new THREE.MeshToonMaterial({ map: old.map, gradientMap: grad, color: 0x8fe0a0 }); continue; }
     // body: colour regions by the dominant bone of each vertex
     const bones = m.skeleton.bones.map(x => x.name), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, col = new Float32Array(si.count * 3), cl = new Float32Array(si.count), ow = new Float32Array(si.count), lo = new Float32Array(si.count);
@@ -599,13 +601,13 @@ async function loadMale() {
       let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
       const n = bones[best] || '';
       let c = null;
-      if (/^(foot|ball)/.test(n)) c = [0.06, 0.06, 0.07];                               // black shoes
-      else if (/^(pelvis|thigh|calf)/.test(n)) c = [0.72, 0.72, 0.7];                   // loose light-grey trousers
-      else if (/^(spine|clavicle|upperarm)/.test(n)) c = [0.035, 0.035, 0.045];         // tight black shirt, short sleeves
+      if (/^(foot|ball)/.test(n)) c = P.shoes;                               // black shoes
+      else if (/^(pelvis|thigh|calf)/.test(n)) c = P.pants;                   // loose light-grey trousers
+      else if (/^(spine|clavicle|upperarm)/.test(n) || (P.sleeves && /^lowerarm/.test(n)) || (P.collar && /^neck/.test(n))) c = P.shirt;         // tight black shirt, short sleeves
       if (c) { col.set(c, i * 3); cl[i] = 1; }
       ow[i] = /^(Head|neck)/.test(n) ? 0.15 : 1;
       const y = m.geometry.attributes.position.getY(i);                                 // wide trousers, gathered at the ankle
-      lo[i] = /^calf/.test(n) ? clamp((y - 0.1) / 0.12) : /^thigh/.test(n) ? 0.8 : /^pelvis/.test(n) ? 0.35 : 0;                                        // thin outline on the face
+      lo[i] = !P.loose ? 0 : /^calf/.test(n) ? clamp((y - 0.1) / 0.12) : /^thigh/.test(n) ? 0.8 : /^pelvis/.test(n) ? 0.35 : 0;                                        // thin outline on the face
     }
     m.geometry.setAttribute('clothCol', new THREE.BufferAttribute(col, 3)); m.geometry.setAttribute('cloth', new THREE.BufferAttribute(cl, 1)); m.geometry.setAttribute('ow', new THREE.BufferAttribute(ow, 1)); m.geometry.setAttribute('loose', new THREE.BufferAttribute(lo, 1));
     m.material = new THREE.MeshToonMaterial({ map: old.map, color: new THREE.Color(1.1, 1.04, 1.0), gradientMap: grad });
@@ -614,11 +616,63 @@ async function loadMale() {
       looseGLSL(sh);
       sh.fragmentShader = 'varying vec3 vCC; varying float vCl;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vCC, vCl);'); };
   }
+  return meshes;
+}
+
+// ---- the rival (episode only): same base body, white spiky hair, black blindfold, navy high-collar uniform ----
+const RIVAL_PAL = { hair: 0xe8eef8, shoes: [0.05, 0.05, 0.07], pants: [0.09, 0.1, 0.2], shirt: [0.08, 0.09, 0.19], sleeves: true, collar: true, loose: false };
+let RB = {}, rivalRoot = null, rivalAura = null;
+async function loadRival() {
+  const gm = await new GLTFLoader().loadAsync('models/male/Superhero_Male_FullBody.gltf'), root = gm.scene;
+  root.traverse(o => { o.frustumCulled = false; if (o.isBone || o.name) RB[o.name] = RB[o.name] || o; });
+  const meshes = dressMale(root, RIVAL_PAL); meshes.filter(o => !/Eye/.test(o.name)).forEach(o => inkSkinned(o, 0.012));
+  rivalRoot = new THREE.Group(); rivalRoot.add(root); scene.add(rivalRoot); root.updateMatrixWorld(true);
+  root.scale.multiplyScalar(1.86 * 0.94 / RB.Head.getWorldPosition(new THREE.Vector3()).y);
+  rivalRoot.updateMatrixWorld(true); for (const n in RB) if (sample('Idle_Loop', 0).lq[n]) RB[n].quaternion.copy(sample('Idle_Loop', 0).lq[n]); rivalRoot.updateMatrixWorld(true);
+  const H = RB.Head.getWorldPosition(new THREE.Vector3()), up = V3(0, 1, 0), fw = V3(0, 0, 1);   // rivalRoot unrotated here: the body faces +z
+  const hair = toon(0xeef2fa), c = H.clone().addScaledVector(up, 0.1), cone = new THREE.ConeGeometry(1, 1, 5); cone.translate(0, 0.5, 0); const r = rnd(77);
+  const cap = inked(new THREE.SphereGeometry(0.112, 24, 14, 0, Math.PI * 2, 0, 1.3), hair, 1.06); cap.position.copy(c).addScaledVector(fw, 0.0); cap.rotation.x = 0.25; scene.add(cap); RB.Head.attach(cap);
+  for (let i = 0; i < 80; i++) { const th = r() * 1.35, ph = r() * Math.PI * 2, n = V3(Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th));
+    const front = n.z > 0.45, dir = n.clone().add(front ? V3(0, 0.55, 0.25) : V3(0, 0.9, -0.15)).normalize(), L = 0.07 + r() * 0.08, w = 0.024 + r() * 0.014;   // tall spikes, swept up
+    const m = inked(cone, hair, 1.1); m.scale.set(w, L, w); m.position.copy(c).addScaledVector(n, 0.1); m.quaternion.setFromUnitVectors(up, dir); scene.add(m); RB.Head.attach(m); }
+  for (const x of [-0.07, -0.045, -0.02, 0.005, 0.03, 0.055, 0.08]) { const m = inked(cone, hair, 1.1); m.scale.set(0.024, 0.07 + Math.abs(Math.sin(x * 70)) * 0.03, 0.024);   // white fringe falling over the band
+    m.position.copy(c).add(V3(x, 0.05, 0.105)); m.quaternion.setFromUnitVectors(up, V3(x * 2, -1, 0.45).normalize()); scene.add(m); RB.Head.attach(m); }
+  const band = inked(new THREE.CylinderGeometry(0.112, 0.112, 0.05, 28, 1, true), new THREE.MeshToonMaterial({ color: 0x0b0b10, gradientMap: grad, side: THREE.DoubleSide }), 1.06);
+  band.position.copy(H).add(V3(0, 0.064, 0.014)); band.scale.set(1.05, 1, 1.2); scene.add(band); RB.Head.attach(band);
+  const plate = inked(new THREE.BoxGeometry(0.19, 0.052, 0.03), new THREE.MeshToonMaterial({ color: 0x0b0b10, gradientMap: grad }), 1.08);   // the front of the blindfold, over the eyes
+  plate.position.copy(H).add(V3(0, 0.064, 0.118)); scene.add(plate); RB.Head.attach(plate);
+  // blue cursed-energy flame behind him (a soft sprite; his body hides it where it overlaps)
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const x = cv.getContext('2d'), gr = x.createRadialGradient(128, 300, 20, 128, 300, 230);
+  gr.addColorStop(0, 'rgba(90,170,255,.9)'); gr.addColorStop(0.45, 'rgba(30,90,240,.7)'); gr.addColorStop(1, 'rgba(30,60,255,0)'); x.fillStyle = gr;
+  x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, k = Math.sin(a) < 0 ? 1.6 : 1, n = 1 + 0.2 * Math.sin(a * 7); x.lineTo(128 + Math.cos(a) * 110 * n, 300 + Math.sin(a) * 200 * n * k); } x.fill();
+  rivalAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); rivalAura.scale.set(1.5, 3.0, 1); scene.add(rivalAura);
+  rivalRoot.visible = rivalAura.visible = false;
+}
+function rivalPose(t) { // t = seconds since the punch lands (negative before it)
+  if (t < 0) return sample('Idle_Loop', loopT('Idle_Loop', t + 3));
+  const hd = CL.Hit_Chest.duration * 0.6; if (t < hd) return sample('Hit_Chest', t / 0.6 * 1.0);
+  return sample('Death01', Math.min((t - hd) * 1.1, CL.Death01.duration - 0.01));
+}
+function placeRival(f, sh, s) {
+  if (!rivalRoot) return; const R = sh.rival; rivalRoot.visible = !!R; rivalAura.visible = !!R && R.aura; if (!R) return;
+  const pose = R.fight ? rivalPose(s - (6.45 + 0.25 / 1.1)) : sample('Idle_Talking_Loop', loopT('Idle_Talking_Loop', s + 1.3));
+  for (const n in pose.lq) if (RB[n]) RB[n].quaternion.copy(pose.lq[n]); RB.pelvis.position.copy(pose.lp);
+  if (R.fight) { rivalRoot.position.set(rootX(6.7) + 0.8, 0, 0); rivalRoot.rotation.y = -Math.PI / 2; }
+  else { rivalRoot.position.set(0.15, 0, -1.25); rivalRoot.rotation.y = Math.PI / 2; }
+  rivalRoot.updateMatrixWorld(true);
+  if (R.aura) { const c = RB.spine_03.getWorldPosition(new THREE.Vector3()); rivalAura.position.copy(c).add(V3(-0.35, 0.1, 0)); const w = 1 + 0.06 * Math.sin(f * 17); rivalAura.scale.set(1.25 * w, 2.5 / w, 1); rivalAura.material.opacity = 0.55 + 0.12 * Math.sin(f * 23); }
+}
+async function loadMale() {
+  const [gm, gu] = await Promise.all([new GLTFLoader().loadAsync('models/male/Superhero_Male_FullBody.gltf'), new GLTFLoader().loadAsync('models/ual.glb')]);
+  setupUal(gu);
+  const root = gm.scene; root.traverse(o => { o.frustumCulled = false; if (o.isBone || o.name) MB[o.name] = MB[o.name] || o; });
+  const meshes = dressMale(root, HERO_PAL);
   meshes.filter(o => !/Eye/.test(o.name)).forEach(o => inkSkinned(o, 0.012));
   charRoot = new THREE.Group(); charRoot.add(root); charRoot.rotation.y = Math.PI / 2; scene.add(charRoot);
   root.updateMatrixWorld(true);
   const headY = MB.Head.getWorldPosition(new THREE.Vector3()).y; root.scale.multiplyScalar(1.86 * 0.92 / headY);
   charRoot.updateMatrixWorld(true); buildHair(); applyPose(sample('Idle_Loop', 0), 0); charRoot.updateMatrixWorld(true); buildGear();
+  if (EPISODE) await loadRival();
   window.DEBUG = { male: true, headY, scar: window.SCARHIT, head: MB.Head.getWorldPosition(new THREE.Vector3()).toArray(), meshes: meshes.map(m => m.material.name || m.name) };
   await document.fonts.load('900 100px "Inter Display"');
   window.seek = frame; window.READY = true;
