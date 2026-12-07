@@ -117,8 +117,8 @@ function rig(p, rx, ry) {
   let low = Infinity;
   for (const k of ['L', 'R']) low = Math.min(low, J['an' + k].y - 0.07, J['to' + k].y - 0.05, J['kn' + k].y - 0.08, J['ha' + k].y - 0.065);
   const off = V(rx, ry - low, 0);
-  for (const k in J) if (k !== 'Fh' && k !== 'Uh') J[k] = add(J[k], off);
-  J.eye = p.eye; return J;
+  for (const k in J) if (k !== 'Fh' && k !== 'Uh' && k !== 'up') J[k] = add(J[k], off);
+  J.eye = p.eye; J.up = up; return J;
 }
 
 // ---------- the cut: 9 shots in 10 s ----------
@@ -180,77 +180,129 @@ const smoke = (sm, t) => k => { for (let i = 0; i < 7; i++) { const y = -i * 4.2
   g.fillStyle = `rgba(55,40,50,${0.55 - i * 0.06})`; g.beginPath(); g.arc(x, y, 3 + i * 1.1, 0, 7); g.fill(); } };
 const puff = (r, a, col) => k => { g.fillStyle = col.replace('A', a.toFixed(3)); g.beginPath(); g.arc(0, -r, r, 0, 7); g.fill(); };
 
-// ---------- character drawing ----------
-function strokeGroup(items) { // items: ['seg',a,b,w,col,hi] | ['dot',a,r,col]
-  const pr = items.map(it => it[0] === 'seg' ? [it, P(it[1]), P(it[2])] : [it, P(it[1])]);
-  if (pr.some(q => q.slice(1).some(x => !x))) return;
-  g.lineCap = 'round'; g.lineJoin = 'round';
+// ---------- character drawing (v2: shaped body, cel shading, anime head) ----------
+const C2 = { skin: ['#dfa37c', '#f7cfa8'], jacket: ['#1e2a42', '#36507a'], pants: ['#38362b', '#5a5744'], boot: ['#2e1d14', '#5e3a26'],
+  glove: ['#18181b', '#3b3b42'], wrap: ['#a99a7a', '#d3c6a6'], hair: ['#1d1412', '#4a2e24'], scarf: ['#b3141f', '#ff4a48'], steel: ['#76808f', '#d3dbe6'], belt: ['#3b2616', '#7a5232'] };
+const LIGHT = norm(V(0.8, 0.9, 0.55));
+let LSX = -0.6, LSY = -0.8;
+function capPath(A, ra, B, rb) {
+  const dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+  g.beginPath();
+  if (d <= Math.abs(ra - rb) + 0.01) { const [c, r] = ra > rb ? [A, ra] : [B, rb]; g.arc(c.x, c.y, r, 0, 7); return; }
+  const th = Math.atan2(dy, dx), ph = Math.acos(clamp((ra - rb) / d, -1, 1));
+  g.arc(A.x, A.y, ra, th + ph, th + 2 * Math.PI - ph); g.arc(B.x, B.y, rb, th - ph, th + ph); g.closePath();
+}
+// items: ['cap', a, ra, b, rb, pal] | ['ball', a, r, pal]  (world radii); drawn as one inked union with two-tone cel shading
+function body(items, noLit) {
+  const pr = []; for (const it of items) { const A = P(it[1]); if (!A) return; if (it[0] === 'cap') { const B = P(it[3]); if (!B) return; pr.push([it, A, B]); } else pr.push([it, A]); }
   for (const pass of [0, 1, 2]) for (const [it, A, B] of pr) {
-    if (it[0] === 'seg') {
-      const s = (A.s + B.s) / 2, w = it[3] * s, ol = Math.max(3, 0.024 * s);
-      if (pass === 2 && !it[5]) continue;
-      const o = pass === 2 ? -w * 0.17 : 0;
-      g.strokeStyle = pass === 0 ? INK : pass === 1 ? it[4] : it[5]; g.lineWidth = pass === 0 ? w + 2 * ol : pass === 1 ? w : w * 0.28;
-      g.beginPath(); g.moveTo(A.x + o, A.y + o); g.lineTo(B.x + o, B.y + o); g.stroke();
-    } else {
-      if (pass === 2) continue; const r = it[2] * A.s, ol = Math.max(3, 0.024 * A.s);
-      g.fillStyle = pass === 0 ? INK : it[3]; g.beginPath(); g.arc(A.x, A.y, pass === 0 ? r + ol : r, 0, 7); g.fill();
-    }
+    if (pass === 2 && noLit) continue;
+    const pal = it[0] === 'cap' ? it[5] : it[3], s = A.s, ol = Math.max(2.5, 0.016 * s);
+    const k = pass === 0 ? 1 : pass === 1 ? 1 : 0.72, add0 = pass === 0 ? ol : 0;
+    let ra = it[2] * A.s * k + add0, ox = 0, oy = 0;
+    if (pass === 2) { ox = LSX * it[2] * A.s * 0.26; oy = LSY * it[2] * A.s * 0.26; }
+    g.fillStyle = pass === 0 ? INK : pal[pass - 1];
+    if (it[0] === 'cap') { const rb = it[4] * B.s * k + (pass === 0 ? Math.max(2.5, 0.016 * B.s) : 0); capPath({ x: A.x + ox, y: A.y + oy }, ra, { x: B.x + ox, y: B.y + oy }, rb); }
+    else { g.beginPath(); g.arc(A.x + ox, A.y + oy, ra, 0, 7); }
+    g.fill();
   }
 }
-function drawHead(J, t) {
-  const hc = J.head, C = P(hc); if (!C) return; const R = 0.155, r = R * C.s, ol = Math.max(3, 0.024 * C.s), Fh = J.Fh, Uh = J.Uh;
-  // hair spikes (behind the head)
-  const tips = [[-0.29, 0.17, 0.05], [-0.3, 0.04, -0.06], [-0.24, -0.08, 0.03], [-0.06, 0.25, 0.0], [-0.17, 0.24, -0.08]];
-  for (const [f, u, z] of tips) { const T = P(sum(hc, mul(Fh, f), mul(Uh, u), V(0, 0, z))); if (!T) continue;
-    const dx = T.x - C.x, dy = T.y - C.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * r * 0.55, ny = dx / L * r * 0.55;
-    g.beginPath(); g.moveTo(C.x + nx, C.y + ny); g.lineTo(T.x, T.y); g.lineTo(C.x - nx, C.y - ny); g.closePath(); g.fillStyle = HAIR; g.strokeStyle = INK; g.lineWidth = ol; g.stroke(); g.fill(); }
-  g.fillStyle = INK; g.beginPath(); g.arc(C.x, C.y, r + ol, 0, 7); g.fill();
-  g.fillStyle = SKIN; g.beginPath(); g.arc(C.x, C.y, r, 0, 7); g.fill();
-  g.save(); g.beginPath(); g.arc(C.x, C.y, r, 0, 7); g.clip();
-  const toC = norm(sub(CAM.pos, hc)), HC = P(sum(hc, mul(Fh, -0.11), mul(Uh, 0.13)));
-  if (HC) { g.fillStyle = HAIR; g.beginPath(); g.arc(HC.x, HC.y, r * 0.98, 0, 7); g.fill(); }
-  g.restore();
-  // face
+// chain of points with radii -> caps
+const chain = (pts, pal) => { const o = []; for (let i = 0; i < pts.length - 1; i++) o.push(['cap', pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pal]); return o; };
+const L3 = (a, b, t) => add(a, mul(sub(b, a), t));
+function spike(base, tip, w, pal, ol) {
+  const B = P(base), T = P(tip); if (!B || !T) return; const dx = T.x - B.x, dy = T.y - B.y, L = Math.hypot(dx, dy) || 1, ww = w * B.s, nx = -dy / L * ww, ny = dx / L * ww;
+  g.beginPath(); g.moveTo(B.x + nx, B.y + ny); g.quadraticCurveTo(B.x + dx * 0.55 + nx * 0.5, B.y + dy * 0.55 + ny * 0.5, T.x, T.y); g.quadraticCurveTo(B.x + dx * 0.55 - nx * 0.5, B.y + dy * 0.55 - ny * 0.5, B.x - nx, B.y - ny); g.closePath();
+  g.strokeStyle = INK; g.lineWidth = ol; g.lineJoin = 'round'; g.stroke(); g.fillStyle = pal[0]; g.fill();
+  g.strokeStyle = pal[1]; g.lineWidth = Math.max(1.5, ww * 0.25); g.beginPath(); g.moveTo(B.x + nx * 0.3, B.y + ny * 0.3); g.lineTo(B.x + dx * 0.6, B.y + dy * 0.6); g.stroke();
+}
+const HAIRSPK = [[-.6, .75, 0, .2], [-.9, .35, .3, .19], [-.9, .35, -.3, .19], [-1, -.05, 0, .18], [-.75, -.4, .35, .12], [-.75, -.4, -.35, .12], [-.25, .95, .35, .16],
+  [-.25, .95, -.35, .16], [.15, 1, .05, .14], [-.45, .6, .65, .15], [-.45, .6, -.65, .15], [-.1, .45, .9, .1], [-.1, .45, -.9, .1], [-.6, .1, .7, .13], [-.6, .1, -.7, .13]];
+function drawHead(J) {
+  const hc = J.head, C = P(hc); if (!C) return; const Fh = J.Fh, Uh = J.Uh, ol = Math.max(2.5, 0.016 * C.s), toC = norm(sub(CAM.pos, hc));
+  const hp = (f, u, s) => sum(hc, mul(Fh, f), mul(Uh, u), mul(S, s));
+  const spikes = HAIRSPK.map(([f, u, s, l]) => { const d = norm(sum(mul(Fh, f), mul(Uh, u), mul(S, s))); return [add(hc, mul(d, 0.1)), sum(hc, mul(d, 0.1 + l), mul(F, -0.05)), 0.055]; });
+  const behind = sp => toCam(sp[1]).z > toCam(hc).z - 0.02;
+  spikes.filter(behind).forEach(sp => spike(sp[0], sp[1], sp[2], C2.hair, ol));
+  const skull = [['ball', hp(0, 0.01, 0), 0.118, C2.skin], ['cap', hp(0, -0.02, 0), 0.1, hp(0.075, -0.125, 0), 0.038, C2.skin], ['ball', hp(-0.01, -0.02, 0.112), 0.03, C2.skin], ['ball', hp(-0.01, -0.02, -0.112), 0.03, C2.skin]];
+  body(skull);
+  // hair cap clipped to the head
+  const A = P(hp(0, 0.01, 0)), j1 = P(hp(0, -0.02, 0)), j2 = P(hp(0.075, -0.125, 0)), HC = P(hp(-0.07, 0.085, 0));
+  if (A && j1 && j2 && HC) { g.save(); g.beginPath(); g.arc(A.x, A.y, 0.118 * A.s, 0, 7); g.clip();
+    g.fillStyle = C2.hair[0]; g.beginPath(); g.arc(HC.x, HC.y, 0.122 * HC.s, 0, 7); g.fill();
+    g.fillStyle = C2.hair[1]; g.beginPath(); g.arc(HC.x + LSX * 0.03 * HC.s, HC.y + LSY * 0.03 * HC.s, 0.09 * HC.s, 0, 7); g.fill(); g.restore(); }
+  spikes.filter(sp => !behind(sp)).forEach(sp => spike(sp[0], sp[1], sp[2], C2.hair, ol));
   const vis = dot(Fh, toC);
-  if (vis > -0.15) {
+  if (vis > -0.1) {
+    const sv = P(add(hc, mul(S, 0.05))), side0 = sv ? Math.atan2(sv.y - C.y, sv.x - C.x) : 0;
     for (const side of [1, -1]) {
-      const en = norm(add(Fh, mul(S, 0.55 * side))), ev = dot(en, toC); if (ev < 0.02) continue;
-      const E = P(sum(hc, mul(Fh, 0.128), mul(Uh, 0.01), mul(S, 0.06 * side))); if (!E) continue;
-      const re = 0.034 * E.s, squash = clamp(0.35 + 0.65 * ev), op = clamp(J.eye, 0.06, 1);
-      g.fillStyle = INK; g.beginPath(); g.ellipse(E.x, E.y, re * squash + ol * 0.7, re * 1.1 * op + ol * 0.7, 0, 0, 7); g.fill();
-      g.fillStyle = '#fffaf0'; g.beginPath(); g.ellipse(E.x, E.y, re * squash, re * 1.1 * op, 0, 0, 7); g.fill();
-      if (op > 0.3) { const pf = P(sum(hc, mul(Fh, 0.4), mul(Uh, 0.01), mul(S, 0.05 * side))), dx = pf ? clamp((pf.x - E.x) / 40, -0.5, 0.5) * re : 0;
-        g.fillStyle = '#2a1a12'; g.beginPath(); g.arc(E.x + dx, E.y, re * 0.58 * Math.min(1, op * 1.4), 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(E.x + dx - re * 0.2, E.y - re * 0.25, re * 0.18, 0, 7); g.fill(); }
-      const b1 = P(sum(hc, mul(Fh, 0.14), mul(Uh, 0.05), mul(S, 0.018 * side))), b2 = P(sum(hc, mul(Fh, 0.12), mul(Uh, 0.085), mul(S, 0.1 * side)));
-      if (b1 && b2) { g.strokeStyle = INK; g.lineWidth = 0.024 * E.s; g.beginPath(); g.moveTo(b1.x, b1.y); g.lineTo(b2.x, b2.y); g.stroke(); }
+      const ev = dot(norm(add(Fh, mul(S, 0.6 * side))), toC); if (ev < 0.05) continue;
+      const E = P(hp(0.1, -0.015, 0.047 * side)); if (!E) continue;
+      const sq = clamp(0.3 + 0.7 * ev), op = clamp(J.eye, 0.05, 1), ew = 0.04 * E.s * sq, eh = 0.027 * E.s * op;
+      const Ex = P(hp(0.1, -0.015, 0.047 * side + 0.02 * side)), Ey = P(hp(0.1, -0.035, 0.047 * side)); if (!Ex || !Ey) continue;
+      let ax = Ex.x - E.x, ay = Ex.y - E.y, al = Math.hypot(ax, ay) || 1, bx = Ey.x - E.x, by0 = Ey.y - E.y, bl = Math.hypot(bx, by0) || 1;
+      g.save(); g.transform(ax / al, ay / al, bx / bl, by0 / bl, E.x, E.y);
+      g.beginPath(); g.moveTo(-ew, eh * 0.2); g.quadraticCurveTo(-ew * 0.1, -eh * 1.5, ew, -eh * 0.6); g.quadraticCurveTo(ew * 0.2, eh * 1.3, -ew, eh * 0.2); g.closePath();
+      g.fillStyle = '#fff8ec'; g.fill(); g.save(); g.clip();
+      g.fillStyle = '#c9761c'; g.beginPath(); g.arc(-ew * 0.05, 0, eh * 1.05, 0, 7); g.fill(); g.fillStyle = '#7a3a0c'; g.beginPath(); g.arc(-ew * 0.05, eh * 0.35, eh * 0.9, Math.PI, 0); g.fill();
+      g.fillStyle = '#120a06'; g.beginPath(); g.arc(-ew * 0.05, 0, eh * 0.5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-ew * 0.25, -eh * 0.35, eh * 0.25, 0, 7); g.fill(); g.restore();
+      g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = Math.max(3, 0.012 * E.s);
+      g.beginPath(); g.moveTo(-ew * 1.05, eh * 0.25); g.quadraticCurveTo(-ew * 0.1, -eh * 1.5, ew * 1.15, -eh * 0.75); g.stroke();
+      // brow: thick, angled down to the centre
+      g.fillStyle = INK; const by = -0.027 * E.s * 1.3 - 0.012 * E.s; g.beginPath(); g.moveTo(-ew * 1.1, by + 0.006 * E.s); g.lineTo(ew * 1.2, by - 0.016 * E.s); g.lineTo(ew * 1.1, by - 0.004 * E.s); g.lineTo(-ew * 1.0, by + 0.016 * E.s); g.closePath(); g.fill();
+      g.restore();
     }
-    if (vis > 0.1) { const m1 = P(sum(hc, mul(Fh, 0.14), mul(Uh, -0.075), mul(S, 0.035))), m2 = P(sum(hc, mul(Fh, 0.14), mul(Uh, -0.065), mul(S, -0.035)));
-      if (m1 && m2) { g.strokeStyle = '#6b2a20'; g.lineWidth = 0.013 * C.s; g.beginPath(); g.moveTo(m1.x, m1.y); g.lineTo(m2.x, m2.y); g.stroke(); }
-      const ck = P(sum(hc, mul(Fh, 0.12), mul(Uh, -0.03), mul(S, 0.09))); if (ck && dot(norm(add(Fh, mul(S, 0.8))), toC) > 0.1) { g.fillStyle = '#fffaf0'; g.strokeStyle = INK; g.lineWidth = ol * 0.5;
-        g.save(); g.translate(ck.x, ck.y); g.rotate(-0.5); g.fillRect(-r * 0.16, -r * 0.06, r * 0.32, r * 0.12); g.strokeRect(-r * 0.16, -r * 0.06, r * 0.32, r * 0.12); g.restore(); } }
+    if (vis > 0.15) { const m1 = P(hp(0.105, -0.09, 0.022)), m2 = P(hp(0.105, -0.087, -0.022)), n1 = P(hp(0.125, -0.035, 0.0)), n2 = P(hp(0.12, -0.055, 0.006));
+      g.lineCap = 'round'; if (m1 && m2) { g.strokeStyle = '#5e2418'; g.lineWidth = Math.max(2, 0.009 * C.s); g.beginPath(); g.moveTo(m1.x, m1.y); g.lineTo(m2.x, m2.y); g.stroke(); }
+      if (n1 && n2) { g.strokeStyle = '#b4704c'; g.lineWidth = Math.max(2, 0.008 * C.s); g.beginPath(); g.moveTo(n1.x, n1.y); g.lineTo(n2.x, n2.y); g.stroke(); }
+      const sc1 = P(hp(0.092, -0.045, 0.085)), sc2 = P(hp(0.085, -0.085, 0.07)); // scar on the near cheek
+      if (sc1 && sc2 && dot(norm(add(Fh, S)), toC) > 0.2) { g.strokeStyle = '#a14f3a'; g.lineWidth = Math.max(2, 0.006 * C.s); g.beginPath(); g.moveTo(sc1.x, sc1.y); g.lineTo(sc2.x, sc2.y); g.stroke(); } }
+    // bangs over the forehead
+    for (const s of [-0.055, -0.015, 0.03, 0.065]) spike(hp(0.05, 0.105, s), hp(0.12, 0.05, s * 1.3), 0.026, C2.hair, ol);
   }
 }
-function scarfPts(J, s) {
-  const sp = clamp(speedAt(s) / 7 + (airY(s) > 0 ? 0.6 : 0)), wind = 0.55 + 0.45 * sp, droop = lerp(0.7, 0.12, sp), pts = [add(J.neck, mul(J.Fh, -0.06))];
-  for (let i = 1; i <= 8; i++) { const a = droop + 0.35 * wind * Math.sin(s * 15 - i * 0.85) * (i / 8);
-    const d = sum(mul(F, -Math.cos(a)), mul(U, -Math.sin(a)), mul(S, 0.25 * Math.sin(s * 9 - i * 0.7) * (i / 8)));
-    pts.push(add(pts[i - 1], mul(d, 0.14))); }
+function scarfPts(J, s, off) {
+  const sp = clamp(speedAt(s) / 7 + (airY(s) > 0 ? 0.6 : 0)), wind = 0.55 + 0.45 * sp, droop = lerp(0.7, 0.1, sp), pts = [sum(J.neck, mul(J.Fh, -0.07), mul(S, off))];
+  for (let i = 1; i <= 9; i++) { const a = droop + 0.38 * wind * Math.sin(s * 15 - i * 0.85 + off * 20) * (i / 9);
+    const d = sum(mul(F, -Math.cos(a)), mul(U, -Math.sin(a)), mul(S, 0.25 * Math.sin(s * 9 - i * 0.7 + off * 30) * (i / 9)));
+    pts.push(add(pts[i - 1], mul(d, 0.15))); }
   return pts;
 }
 function drawChar(J, s) {
-  const parts = [];
-  const limb = (k, side) => ({ z: toCam(J['el' + k]).z, fn: () => strokeGroup([['seg', J['sh' + k], J['el' + k], 0.12, JACKET, JACKET_HI], ['seg', J['el' + k], J['ha' + k], 0.105, JACKET, JACKET_HI], ['dot', J['ha' + k], 0.07, SKIN]]) });
-  const leg = k => ({ z: toCam(J['kn' + k]).z, fn: () => strokeGroup([['seg', J['hp' + k], J['kn' + k], 0.17, PANTS, PANTS_HI], ['seg', J['kn' + k], J['an' + k], 0.14, PANTS, PANTS_HI], ['seg', J['an' + k], J['to' + k], 0.13, BOOT, '#8a5a38']]) });
-  parts.push(limb('L'), limb('R'), leg('L'), leg('R'));
-  const tz = toCam(J.chest).z;
-  parts.push({ z: tz, fn: () => strokeGroup([['seg', J.pelvis, add(J.pelvis, mul(norm(sub(J.chest, J.pelvis)), 0.12)), 0.32, PANTS, null], ['seg', add(J.pelvis, mul(norm(sub(J.chest, J.pelvis)), 0.1)), J.chest, 0.36, JACKET, JACKET_HI], ['seg', J.chest, J.neck, 0.09, SKIN, null]]) });
-  const sc = scarfPts(J, s);
-  parts.push({ z: toCam(sc[3]).z + 0.02, fn: () => { const items = []; for (let i = 0; i < sc.length - 1; i++) items.push(['seg', sc[i], sc[i + 1], 0.11 * (1 - i / 12), SCARF, SCARF_HI]); strokeGroup(items); } });
-  parts.push({ z: toCam(J.head).z - 0.06, fn: () => { drawHead(J, s); strokeGroup([['dot', sum(J.neck, mul(J.Fh, 0.05), mul(J.Uh, -0.05)), 0.05, SCARF]]); } });
+  const lp = P(J.chest), lq = P(add(J.chest, mul(LIGHT, 0.3)));
+  if (lp && lq) { const dx = lq.x - lp.x, dy = lq.y - lp.y, l = Math.hypot(dx, dy); if (l > 1) { LSX = dx / l; LSY = dy / l; } }
+  const up = norm(sub(J.chest, J.pelvis)), parts = [];
+  const arm = k => { const sh = J['sh' + k], el = J['el' + k], ha = J['ha' + k], items = [
+      ...chain([[sh, 0.072], [L3(sh, el, 0.45), 0.068], [el, 0.05]], C2.jacket),
+      ...chain([[el, 0.052], [L3(el, ha, 0.35), 0.056], [L3(el, ha, 0.55), 0.048]], C2.jacket),
+      ...chain([[L3(el, ha, 0.55), 0.044], [ha, 0.038]], C2.wrap), ['ball', add(ha, mul(norm(sub(ha, el)), 0.04)), 0.058, C2.glove]];
+    if (k === 'L') items.push(['cap', add(sh, mul(up, 0.035)), 0.085, L3(sh, el, 0.3), 0.07, C2.steel]);
+    return { z: toCam(el).z, fn: () => body(items) }; };
+  const leg = k => { const hp = J['hp' + k], kn = J['kn' + k], an = J['an' + k], to = J['to' + k];
+    const items = [...chain([[hp, 0.1], [L3(hp, kn, 0.4), 0.092], [kn, 0.064]], C2.pants), ...chain([[kn, 0.066], [L3(kn, an, 0.3), 0.07], [L3(kn, an, 0.62), 0.06]], C2.pants),
+      ...chain([[L3(kn, an, 0.62), 0.072], [an, 0.064], [to, 0.054]], C2.boot), ['ball', sub(an, mul(norm(sub(to, an)), 0.03)), 0.062, C2.boot]];
+    return { z: toCam(kn).z, fn: () => body(items) }; };
+  parts.push(arm('L'), arm('R'), leg('L'), leg('R'));
+  const tor = side => { const o = mul(S, side); return [
+    [sum(J.pelvis, mul(o, 0.085), mul(up, 0.02)), 0.1], [sum(J.pelvis, mul(o, 0.075), mul(up, 0.2)), 0.088], [sum(J.pelvis, mul(o, 0.095), mul(up, 0.38)), 0.112], [sum(J.pelvis, mul(o, 0.12), mul(up, 0.47)), 0.095]]; };
+  parts.push({ z: toCam(J.chest).z, fn: () => {
+    body([...chain(tor(1), C2.jacket), ...chain(tor(-1), C2.jacket), ['cap', add(J.pelvis, mul(up, 0.2)), 0.09, add(J.pelvis, mul(up, 0.4)), 0.11, C2.jacket], ['cap', J.chest, 0.05, J.neck, 0.048, C2.skin]]);
+    body([['cap', sum(J.pelvis, mul(up, 0.06), mul(S, 0.09)), 0.1, sum(J.pelvis, mul(up, 0.06), mul(S, -0.09)), 0.1, C2.belt]]);
+    body([['ball', sum(J.pelvis, mul(up, 0.06), mul(J.Fh, 0.07)), 0.035, C2.steel]], true);
+  } });
+  const tails = [scarfPts(J, s, 0.04), scarfPts(J, s + 0.13, -0.04)];
+  tails.forEach((sc, n) => parts.push({ z: toCam(sc[4]).z + 0.03, fn: () => body(chain(sc.map((p, i) => [p, (0.055 - n * 0.008) * (1 - i / 13)]), C2.scarf)) }));
+  parts.push({ z: toCam(J.head).z - 0.08, fn: () => { body([['cap', add(J.neck, mul(S, 0.055)), 0.064, add(J.neck, mul(S, -0.055)), 0.064, C2.scarf], ['ball', sum(J.neck, mul(J.Fh, 0.035), mul(up, -0.03)), 0.06, C2.scarf]]); drawHead(J); } });
   parts.sort((a, b) => b.z - a.z).forEach(p => p.fn());
 }
+// character sheet for design review: angle in degrees around the character
+window.sheet = (deg, name, tight) => {
+  const POSES = { idle: IDLE, run: run(2.0), air: AIR, land: LAND, hero: HERO };
+  const J = rig(POSES[name] || HERO, 0, 0), a = deg * Math.PI / 180, d = tight ? 1.1 : 4.2, ty = tight ? J.head.y : 0.95;
+  setCam(V(Math.cos(a) * d, ty + (tight ? 0.02 : 0.15), Math.sin(a) * d), V(0, ty, 0), 40, 0);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#e9dcc0'); gr.addColorStop(1, '#c9b48d'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  drawChar(J, 2.0);
+};
 
 // ---------- overlays ----------
 const NOISE = document.createElement('canvas'); NOISE.width = NOISE.height = 512;
