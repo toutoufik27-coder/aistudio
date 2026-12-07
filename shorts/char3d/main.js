@@ -212,7 +212,7 @@ const EXPL = [
   { a: 7.2, b: 10.0, s0: 6.02, rate: 1.0, fx: 'hero', txt: ['٤ — ضربة قبل أن تُرى', ''], cam: SHOTS[8].cam },
 ];
 const AR = '"DejaVu Sans", sans-serif';
-const EPISODE = location.search.includes('cut=episode');
+const REMAKE = location.search.includes('cut=remake'), EPISODE = REMAKE || location.search.includes('cut=episode');
 // ---------- episode cut (about 62 s): an original explainer, on-screen Algerian-darija captions word by word, no voice ----------
 const camIdle = (dx, dy, dz, ty, fov, roll = 0) => (u, x) => [V3(x + dx * (1 - 0.08 * u), dy, dz * (1 - 0.08 * u)), V3(x, ty, 0), fov, roll];
 const B = (a, b, board, txt) => ({ a, b, board, txt });
@@ -239,6 +239,53 @@ const EPI = [
   { a: 56.6, b: 58.8, s0: 3.75, rate: 0.75, txt: ['توجي', '= جسم بلا محدّد'], cam: SHOTS[4].cam },
   { a: 58.8, b: 62.0, s0: 0.3, rate: 0.25, fx: 'end', cam: camIdle(2.2, 0.35, 1.5, 1.2, 46, 0.04) },
 ];
+
+// ---- remake cut (78.66 s): the user's own channel video, re-made on our 3D look, with the user's own voice track muxed in after rendering ----
+// captions: the user's own words, read from the user's video, two words at a time from the time they appear
+const PAIRS = [[0.0, 'كيفاش يجيك'], [0.75, 'جسم قوي'], [1.25, 'بلا ما'], [1.75, 'تروح للصالة'], [2.5, 'في جوجوتسو'], [3.0, 'كايسن كل'], [3.75, 'واحد عندو'], [4.25, 'الطاقة الملعونة'], [5.0, 'باش يقاتل'],
+  [5.5, 'بيها اللعنات'], [6.0, 'بصح طوجي'], [6.75, 'ما عندو'], [7.25, 'حتى قطرة'], [7.75, 'منها'], [8.0, 'وهذا ماشي'], [9.0, 'مرض هذا'], [9.75, 'عقد اسمو'], [10.5, 'Heavenly_Restriction'], [11.75, 'الطاقة الملعونة'],
+  [12.75, 'تتنحّى كاملة'], [13.5, 'وفي بلاصتها'], [14.0, 'الجسم تاعو'], [14.75, 'تمدّتلو قوة'], [15.5, 'أخرى'], [16.0, 'عضلات سرعة'], [17.25, 'وحواس أقوى'], [18.25, 'من أي'], [18.75, 'واحد'], [19.25, 'وبما أنو'],
+  [19.75, 'ما عندو'], [20.25, 'حتى طاقة'], [20.75, 'ملعونة'], [21.25, 'اللعنات والسحرة'], [22.5, 'ما يحسّوش'], [23.0, 'بيه كامل'], [23.75, 'كيما الجن'], [24.5, 'يمشي قدامهم'], [25.25, 'وما يحسّوش'],
+  [25.75, 'المدرسة تاع'], [27.0, 'السحرة محمية'], [27.75, 'بحاجز يحسّ'], [28.75, 'بأي واحد'], [29.5, 'يدخل'], [29.75, 'طوجي دخل'], [30.5, 'والحاجز ما'], [31.25, 'حسّ بوالو'], [31.75, 'غوجو كان'],
+  [32.25, 'داخل نحّى'], [33.25, 'الفران تاعو'], [33.75, 'وطلّق روحو'], [34.5, 'آلاز'], [35.0, 'وطوجي جاه'], [35.75, 'من التالي'], [36.25, 'وضربو بالسيف'], [37.0, 'هكذا طوجي'], [37.75, 'غلب غوجو'],
+  [38.5, 'وهو صغير'], [39.25, 'غوجو اللي'], [39.75, 'ولّى من'], [40.0, 'بعد أقوى'], [41.0, 'واحد في'], [41.5, 'الأنيمي'], [41.75, 'وكيفاش جسم'], [42.5, 'يقوى بلا'], [43.5, 'تمرين'], [44.0, 'في جسمك'],
+  [44.75, 'كاين جين'], [46.5, 'يحبس العضلات'], [48.25, 'اسمو الميوستاتين'], [48.75, 'هو كيما'], [49.5, 'الفران يقول'], [50.25, 'للعضلات بركاو'], [51.25, 'ما تزيدوش'], [51.75, 'تكبرو'], [52.25, 'في ألمانيا'],
+  [53.0, 'في عام'], [53.25, 'ألفين وربعة'], [56.0, 'تزاد طفل'], [56.75, 'الفران تاعو'], [57.5, 'ما يخدمش'], [58.0, 'العضلات تاعو'], [59.0, 'كانو قد'], [59.5, 'زوج مرات'], [60.0, 'تاع الأطفال'], [60.5, 'اللي في'],
+  [60.75, 'عمرو'], [61.25, 'وفي بلجيكا'], [62.0, 'كاين بقر'], [62.75, 'الجين تاعو'], [63.5, 'مكسور حتى'], [64.0, 'هو'], [64.25, 'يجي بعضلات'], [65.5, 'مضاعفة كأنو'], [66.75, 'يدير ليزابدو'], [67.5, 'من نهار'],
+  [68.0, 'تزاد'], [68.25, 'يعني طوجي'], [69.5, 'جسم ما'], [70.0, 'عندوش فران'], [71.25, 'وانت لو'], [71.5, 'كان عندك'], [72.0, 'Heavenly_Restriction'], [73.0, 'واش دير'], [73.5, 'بيها'], [74.0, 'أنا نصدم'],
+  [74.5, 'للحومة ونعطي'], [76.25, 'طريحة لكامل'], [76.5, 'وانت اكتبلي'], [77.25, 'في التعليقات'], [78.0, '']];
+const REM = [
+  { a: 0.0, b: 1.25, s0: 0.0, rate: 0.8, fx: 'glint', cam: SHOTS[0].cam },
+  { a: 1.25, b: 2.5, s0: 0.2, rate: 0.5, fx: 'meter', cam: camIdle(1.9, 0.3, 1.2, 1.05, 50, 0.05) },
+  { a: 2.5, b: 4.25, s0: 0.2, rate: 0.3, rival: { aura: true }, fx: 'tags', txt: ['جوجوتسو كايسن', 'الكل عندو طاقة ملعونة'], cam: (u, x) => [V3(3.4 - 0.4 * u, 1.25, -0.62), V3(0, 1.05, -0.62), 44, 0.03] },
+  { a: 4.25, b: 5.0, s0: 0.75, rate: 0.25, rival: { aura: true }, cam: (u, x) => [V3(1.5 - 0.15 * u, 1.7, -0.75), V3(0.15, 1.62, -1.25), 34, -0.05] },
+  { a: 5.0, b: 6.0, s0: 0.6, rate: 0.18, fx: 'ghosts', cam: camIdle(-2.6, 1.6, 2.6, 1.0, 48, 0.03) },
+  { a: 6.0, b: 8.0, s0: 0.4, rate: 0.3, fx: 'meter', txt: ['طوجي', 'الطاقة: صفر'], cam: camIdle(1.25, 1.45, -1.0, 1.4, 40, -0.04) },
+  { a: 8.0, b: 9.75, s0: 0.1, rate: 0.4, cam: camIdle(2.2, 0.35, 1.5, 1.2, 46, 0.04) },
+  { a: 9.75, b: 14.0, board: 'scale', ts: 1.36, txt: ['Heavenly Restriction', 'عقد: ياخذ ويعطي'] },
+  { a: 14.0, b: 15.5, s0: 2.6, rate: 1.0, fx: 'speed', cam: SHOTS[3].cam },
+  { a: 15.5, b: 17.25, s0: 3.0, rate: 0.0, fx: 'freeze', arrows: ['عضلات', 'سرعة', 'حواس'], txt: ['قوة أخرى', 'جسم فوق البشر'], cam: EXPL[3].cam },
+  { a: 17.25, b: 19.25, s0: 1.95, rate: 1.0, cam: SHOTS[2].cam },
+  { a: 19.25, b: 22.5, s0: 0.6, rate: 0.18, fx: 'ghosts', cam: camIdle(-2.6, 1.6, 2.6, 1.0, 48, 0.03) },
+  { a: 22.5, b: 24.5, s0: 0.75, rate: 0.25, rival: { aura: true }, cam: (u, x) => [V3(1.5 - 0.15 * u, 1.7, -0.75), V3(0.15, 1.62, -1.25), 34, -0.05] },
+  { a: 24.5, b: 25.75, s0: 1.2, rate: 0.18, fx: 'ghosts', cam: camIdle(2.2, 1.2, -2.2, 1.0, 46, -0.03) },
+  { a: 25.75, b: 29.75, board: 'barrier', ts: 0.75, txt: ['مدرسة السحرة', 'محمية بحاجز'] },
+  { a: 29.75, b: 31.75, s0: 4.2, rate: 0.5, fx: 'focus', cam: SHOTS[5].cam },
+  { a: 31.75, b: 33.25, s0: 0.75, rate: 0.25, rival: { aura: false }, fx: 'gojo', cam: (u, x) => [V3(1.5 - 0.15 * u, 1.7, -0.75), V3(0.15, 1.62, -1.25), 34, -0.05] },
+  { a: 33.25, b: 35.0, s0: 0.2, rate: 0.3, rival: { aura: false }, fx: 'gojo', cam: (u, x) => [V3(2.6, 1.0, -1.25), V3(0.15, 1.0, -1.25), 44, 0.04] },
+  { a: 35.0, b: 35.75, s0: 3.75, rate: 0.75, fx: 'speed', cam: SHOTS[4].cam },
+  { a: 35.75, b: 37.3, s0: 6.02, rate: 1.0, fx: 'hero', rival: { fight: true }, cam: (u, x) => { const e = ease(u), m = rootX(6.7) + 0.4; return [V3(m + 0.3 * e, lerp(0.9, 1.15, e), lerp(3.3, 2.7, e)), V3(m, 1.15, 0), 40, lerp(0.05, -0.03, e)]; } },
+  { a: 37.3, b: 39.25, s0: 7.57, rate: 1.0, rival: { fight: true }, fx: 'gojo', cam: (u, x) => [V3(rootX(6.7) + 3.0, 1.0, 3.8), V3(rootX(6.7) + 1.5, 0.45 - 0.1 * u, 0), 44, 0.08] },
+  { a: 39.25, b: 41.75, s0: 0.3, rate: 0.3, rival: { aura: true }, fx: 'tags2', cam: (u, x) => [V3(1.2, 0.7 + 0.2 * u, -0.85), V3(0.15, 1.6, -1.25), 44, 0.06] },
+  { a: 41.75, b: 44.0, board: 'question', ts: 1.87, txt: ['بلا تمرين؟', 'العلم عندو جواب'] },
+  { a: 44.0, b: 52.0, board: 'limiter', ts: 0.95, txt: ['الميوستاتين', 'الفران تاع العضلات'] },
+  { a: 52.0, b: 61.25, board: 'germany', ts: 0.71, txt: ['ألمانيا 2004', 'الفران ما يخدمش'] },
+  { a: 61.25, b: 68.25, board: 'cow', ts: 0.71, txt: ['بلجيكا', 'نفس الجين مكسور'] },
+  { a: 68.25, b: 71.25, s0: 3.75, rate: 0.75, txt: ['طوجي', '= جسم بلا فران'], cam: SHOTS[4].cam },
+  { a: 71.25, b: 74.0, s0: 0.0, rate: 0.8, fx: 'glint', cam: SHOTS[0].cam },
+  { a: 74.0, b: 76.5, s0: 6.02, rate: 1.0, fx: 'hero', cam: SHOTS[8].cam },
+  { a: 76.5, b: 78.66, s0: 0.3, rate: 0.25, fx: 'end', cam: camIdle(2.2, 0.35, 1.5, 1.2, 46, 0.04) },
+];
 // what is written on screen, word by word: [from, to, words]
 const SCRIPT = [
   [0.2, 4.7, 'تخيّل تتزاد بلا حتى ذرة طاقة… وتولي من أخطر الناس فالعالم'],
@@ -255,7 +302,9 @@ const SCRIPT = [
   [58.9, 61.9, 'وانت، شكون تحب نشرحو من بعد؟'],
 ];
 const WORDS = []; // {w, a, b, line}
-{ g.font = `bold 84px ${AR}`; let line = 0;
+if (REMAKE) { PAIRS.forEach(([a, text], i) => { if (!text) return; const b = PAIRS[i + 1][0], ws = text.split(' '), tot = ws.reduce((n, w) => n + w.length + 2, 0); let t = a;
+  for (const w of ws) { const d = (b - a) * (w.length + 2) / tot; WORDS.push({ w: w.replace('_', ' '), a: t, b: t + d, line: i }); t += d; } }); }
+else { g.font = `bold 84px ${AR}`; let line = 0;
   for (const [a, b, text] of SCRIPT) { const ws = text.split(' '), tot = ws.reduce((n, w) => n + w.length + 2, 0); let t = a, cur = [], cw = 0;
     for (const w of ws) { const d = (b - a) * (w.length + 2) / tot, ww = g.measureText(w + ' ').width;
       if (cur.length && (cur.length >= 3 || cw + ww > 900)) { line++; cur = []; cw = 0; }
@@ -405,11 +454,11 @@ function ghostsOverlay(f, sh) { const t = f - sh.a, c = scr(J.chest); if (!c) re
   [[-330, -420, 1.1, 0.2], [300, -360, 0.95, 0.5], [-260, 260, 0.9, 0.8], [330, 300, 1.05, 1.1]].forEach(([dx, dy, s, d], i) => ghost(c.x + dx + Math.sin(f * 2 + i) * 20, c.y + dy + Math.cos(f * 2.3 + i) * 16, s, f + i, pop(t, d), Math.sin(f * 4 + i * 2)));
   const k = clamp((t - 1.4) / 0.3); if (k > 0) { g.save(); g.globalAlpha = k; g.strokeStyle = '#7cff9a'; g.lineWidth = 6; g.setLineDash([24, 18]); g.beginPath(); g.arc(c.x, c.y, 220 + 30 * Math.sin(f * 6), 0, 7); g.stroke(); g.restore();
     tag(c.x, c.y + 330, 'رادار الطاقة: فارغ', INKC, '#7cff9a', 44); } }
-const CUT = EPISODE ? EPI : location.search.includes('cut=explain') ? EXPL : SHOTS;
+const CUT = REMAKE ? REM : EPISODE ? EPI : location.search.includes('cut=explain') ? EXPL : SHOTS;
 const DUR = CUT[CUT.length - 1].b; window.DUR = DUR;
 const filmAll = sv => { const o = []; for (const x of CUT) if (x.rate > 0) { const f = x.a + (sv - x.s0) / x.rate; if (f >= x.a && f < x.b) o.push(f); } return o; };
 const IMPACTS = filmAll(LANDT), PUNCHES = filmAll(6.45 + 0.25 / 1.1);
-const BANNER = EPISODE ? { t: 59.3, text: 'كتبلنا فالتعليقات', font: `bold 120px ${AR}` } : CUT === EXPL ? { t: 8.6, text: 'قوة خالصة', font: `bold 150px ${AR}` } : { t: 8.35, text: 'LEAP.', font: '900 230px "Inter Display", Inter, sans-serif' };
+const BANNER = REMAKE ? { t: 76.6, text: 'اكتبلي في التعليقات', font: `bold 120px ${AR}` } : EPISODE ? { t: 59.3, text: 'كتبلنا فالتعليقات', font: `bold 120px ${AR}` } : CUT === EXPL ? { t: 8.6, text: 'قوة خالصة', font: `bold 150px ${AR}` } : { t: 8.35, text: 'LEAP.', font: '900 230px "Inter Display", Inter, sans-serif' };
 function paperText(f, sh) {
   if (!sh.txt) return; const t = f - sh.a, k = back(clamp(t / 0.25)), [big, small] = sh.txt;
   g.save(); g.translate(W / 2, H * 0.115); g.rotate(-0.025); g.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); g.globalAlpha = clamp(t / 0.08);
@@ -463,7 +512,7 @@ function banner(f) {
 function frame(f) {
   f = clamp(f, 0, DUR - 0.001); const sh = CUT.find(x => f >= x.a && f < x.b) || CUT[CUT.length - 1];
   if (sh.board) { const t = f - sh.a, k = 1 + 0.08 * (1 - easeOut(clamp(t / 0.15))) + 0.02 * t / (sh.b - sh.a);
-    g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.rotate(0.008 * Math.sin(f * 1.3)); g.translate(-W / 2, -H / 2); BOARDS[sh.board](t, f, sh.b - sh.a); g.restore();
+    g.save(); g.translate(W / 2, H / 2); g.scale(k, k); g.rotate(0.008 * Math.sin(f * 1.3)); g.translate(-W / 2, -H / 2); BOARDS[sh.board](t * (sh.ts || 1), f, sh.b - sh.a); g.restore();
     paperText(f, sh); captions(f, true); return finish(f); }
   const s = sh.s0 + (f - sh.a) * sh.rate, fq = sh.a + Math.floor((f - sh.a) * 12 + 1e-6) / 12, sq = sh.s0 + (fq - sh.a) * sh.rate;
   const x = rootX(s); charRoot.position.set(x, airY(s), 0);
@@ -506,7 +555,8 @@ function frame(f) {
   if (FX.includes('ghosts')) ghostsOverlay(f, sh);
   if (FX === 'tags' && RB.Head) { const t = f - sh.a, a = scr(J.head.clone().add(V3(0, 0.3, 0))), b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.4, 0)));
     if (b && t > 0.3) tag(clamp(b.x, 220, W - 220), clamp(b.y, 420, H),  'طاقة ملعونة', '#1b3f9a', '#bfe2ff', 44 * pop(t, 0.3)); if (a && t > 0.8) tag(clamp(a.x, 220, W - 220), clamp(a.y, 420, H), 'توجي: 0', INKC, '#ff5a4a', 50 * pop(t, 0.8)); }
-  if (FX === 'gojo' && RB.Head) { const b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.45, 0))); if (b) tag(clamp(b.x, 260, W - 260), clamp(b.y, 380, H), 'غوجو (صغير)', '#f3e6c8', INKC, 64); }
+  if (FX === 'tags2' && RB.Head) { const b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.45, 0))); if (b) tag(clamp(b.x, 300, W - 300), clamp(b.y, 420, H), 'أقوى واحد في الأنيمي', '#1b3f9a', '#bfe2ff', 50); }
+  if (FX === 'gojo' && RB.Head) { const b = scr(RB.Head.getWorldPosition(new THREE.Vector3()).add(V3(0, 0.45, 0))); if (b) tag(clamp(b.x, 260, W - 260), clamp(b.y, 380, H), REMAKE && f < 35 ? 'غوجو' : 'غوجو (صغير)', '#f3e6c8', INKC, 64); }
   paperText(f, sh);
   if (EPISODE) captions(f);
   finish(f);
@@ -580,6 +630,9 @@ function buildGear() {
   { const o = H.clone().add(V3(0.6, 0.004, 0.03)), rc = new THREE.Raycaster(o, V3(-1, 0, 0), 0, 1); let best = null;   // stick the scar on the skin surface
     charRoot.traverse(m => { if (m.isSkinnedMesh && !/Eye/.test(m.name)) for (const h of rc.intersectObject(m, false)) if (!best || h.distance < best.distance) best = h; });
     scar.position.copy(best ? best.point.add(V3(-0.0008, 0, 0)) : H.clone().add(V3(0.118, 0.012, 0.02))); window.SCARHIT = best ? best.point.toArray() : null; } scar.quaternion.setFromUnitVectors(up, V3(-0.4, 1, -0.25).normalize()); scene.add(scar); MB.Head.attach(scar);   // across the right corner of the mouth
+  { const P = MB.pelvis.getWorldPosition(new THREE.Vector3()), navy = toon(0x1c2448);
+    const belt = inked(new THREE.TorusGeometry(0.165, 0.028, 8, 28), navy, 1.08); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.78, 1); belt.position.copy(P).add(V3(0, 0.1, 0)); scene.add(belt); MB.pelvis.attach(belt);
+    for (const k of [-1, 1]) { const end = inked(new THREE.BoxGeometry(0.012, 0.11, 0.032), navy, 1.1); end.position.copy(P).add(V3(0.165, 0.04, k * 0.03)); end.rotation.x = k * 0.12; scene.add(end); MB.pelvis.attach(end); } }
   const C = MB.spine_03.getWorldPosition(new THREE.Vector3()), staff = new THREE.Group();
   const pole = inked(new THREE.CylinderGeometry(0.017, 0.017, 1.7, 8), toon(0x15151a), 1.25); staff.add(pole);
   const wrap = inked(new THREE.CylinderGeometry(0.022, 0.022, 0.32, 8), toon(0xa81e22), 1.2); wrap.position.y = -0.35; staff.add(wrap);
@@ -633,16 +686,17 @@ async function loadRival() {
   rivalRoot.updateMatrixWorld(true); for (const n in RB) if (sample('Idle_Loop', 0).lq[n]) RB[n].quaternion.copy(sample('Idle_Loop', 0).lq[n]); rivalRoot.updateMatrixWorld(true);
   const H = RB.Head.getWorldPosition(new THREE.Vector3()), up = V3(0, 1, 0), fw = V3(0, 0, 1);   // rivalRoot unrotated here: the body faces +z
   const hair = toon(0xeef2fa), c = H.clone().addScaledVector(up, 0.1), cone = new THREE.ConeGeometry(1, 1, 5); cone.translate(0, 0.5, 0); const r = rnd(77);
-  const cap = inked(new THREE.SphereGeometry(0.112, 24, 14, 0, Math.PI * 2, 0, 1.3), hair, 1.06); cap.position.copy(c).addScaledVector(fw, 0.0); cap.rotation.x = 0.25; scene.add(cap); RB.Head.attach(cap);
+  const cap = inked(new THREE.SphereGeometry(0.112, 24, 14, 0, Math.PI * 2, 0, 1.3), hair, 1.06); cap.position.copy(c).addScaledVector(fw, 0.0); cap.rotation.x = 0.25;
+  { const cap2 = inked(new THREE.SphereGeometry(0.135, 24, 10, 0, Math.PI * 2, 0, 0.9), hair, 1.05); cap2.position.copy(H).add(V3(0, 0.11, 0.012)); cap2.rotation.x = 0.6; scene.add(cap2); RB.Head.attach(cap2); } scene.add(cap); RB.Head.attach(cap);
   for (let i = 0; i < 80; i++) { const th = r() * 1.35, ph = r() * Math.PI * 2, n = V3(Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th));
     const front = n.z > 0.45, dir = n.clone().add(front ? V3(0, 0.55, 0.25) : V3(0, 0.9, -0.15)).normalize(), L = 0.07 + r() * 0.08, w = 0.024 + r() * 0.014;   // tall spikes, swept up
     const m = inked(cone, hair, 1.1); m.scale.set(w, L, w); m.position.copy(c).addScaledVector(n, 0.1); m.quaternion.setFromUnitVectors(up, dir); scene.add(m); RB.Head.attach(m); }
   for (const x of [-0.07, -0.045, -0.02, 0.005, 0.03, 0.055, 0.08]) { const m = inked(cone, hair, 1.1); m.scale.set(0.024, 0.07 + Math.abs(Math.sin(x * 70)) * 0.03, 0.024);   // white fringe falling over the band
     m.position.copy(c).add(V3(x, 0.05, 0.105)); m.quaternion.setFromUnitVectors(up, V3(x * 2, -1, 0.45).normalize()); scene.add(m); RB.Head.attach(m); }
-  const band = inked(new THREE.CylinderGeometry(0.112, 0.112, 0.05, 28, 1, true), new THREE.MeshToonMaterial({ color: 0x0b0b10, gradientMap: grad, side: THREE.DoubleSide }), 1.06);
-  band.position.copy(H).add(V3(0, 0.064, 0.014)); band.scale.set(1.05, 1, 1.2); scene.add(band); RB.Head.attach(band);
-  const plate = inked(new THREE.BoxGeometry(0.19, 0.052, 0.03), new THREE.MeshToonMaterial({ color: 0x0b0b10, gradientMap: grad }), 1.08);   // the front of the blindfold, over the eyes
-  plate.position.copy(H).add(V3(0, 0.064, 0.118)); scene.add(plate); RB.Head.attach(plate);
+  const blk = new THREE.MeshToonMaterial({ color: 0x050507, gradientMap: grad });   // small round black sunglasses
+  for (const sx of [-0.036, 0.036]) { const l = inked(new THREE.CylinderGeometry(0.034, 0.034, 0.008, 24), blk, 1.15); l.rotation.x = Math.PI / 2; l.position.copy(H).add(V3(sx * 1.1, 0.078, 0.124)); scene.add(l); RB.Head.attach(l); }
+  const br = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.004, 0.004), blk); br.position.copy(H).add(V3(0, 0.085, 0.124)); scene.add(br); RB.Head.attach(br);
+  for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.11), blk); arm.position.copy(H).add(V3(sx * 0.07, 0.082, 0.065)); scene.add(arm); RB.Head.attach(arm); }
   // blue cursed-energy flame behind him (a soft sprite; his body hides it where it overlaps)
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const x = cv.getContext('2d'), gr = x.createRadialGradient(128, 300, 20, 128, 300, 230);
   gr.addColorStop(0, 'rgba(90,170,255,.9)'); gr.addColorStop(0.45, 'rgba(30,90,240,.7)'); gr.addColorStop(1, 'rgba(30,60,255,0)'); x.fillStyle = gr;

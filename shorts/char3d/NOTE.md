@@ -25,3 +25,11 @@ An original explainer of a power from an anime character, with the real science 
 Inspired by a reference video the user supplied (`IMG_9146.MP4`, not stored); script, order, and visuals are our own. Our fighter stands in; the character is named in text only, and Gojo appears only as a black silhouette.
 Render: `HERO=male CUT=episode node render.cjs out/episode-toji.mp4`.
 Sources checked 2026-12-07: Schuelke et al. 2004, NEJM (pubmed 15215484); MedlinePlus, myostatin-related muscle hypertrophy; Grobet 1997 and Kambadur 1997 (Belgian Blue myostatin, pubmed 9314496, 9356471); Toji's Heavenly Restriction (The Mary Sue, Dexerto, Sportskeeda).
+
+## Remake cut (`CUT=remake`, 78.66 s)
+
+The user's own channel video (`IMG_9146.MP4`, not stored), re-made on our 3D look with the user's own voice.
+Captions are the user's own words, read from that video with their timing (`PAIRS` in `main.js`).
+Features follow the user's video: the hero has a navy belt; the rival has white spiky hair, round black glasses, and a navy uniform.
+Render: `HERO=male CUT=remake node render.cjs out/remake.mp4`, then mux the user's audio track:
+`ffmpeg -i out/remake.mp4 -i voice.m4a -map 0:v -map 1:a -c:v copy -c:a aac -shortest out/remake-voice.mp4`.
