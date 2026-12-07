@@ -1,0 +1,163 @@
+name: render-kartun3d
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+env:
+  # 1800 frames @30fps = 60 s; 15 parallel jobs x 120 frames
+  TOTAL_FRAMES: 1800
+  CHUNK: 120
+  JOBS: 15
+
+jobs:
+  render:
+    name: render chunk ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: install
+        run: npm ci --no-audit --no-fund
+      - name: browser
+        run: npx remotion browser ensure
+      - name: render chunk
+        run: |
+          START=$(( ${{ matrix.job }} * $CHUNK ))
+          END=$(( START + CHUNK - 1 ))
+          npx remotion render Kartun3D chunk-${{ matrix.job }}.mp4 \
+            --frames=$START-$END \
+            --scale=1.3333333333333333 \
+            --concurrency=1 \
+            --jpeg-quality=90 \
+            --log=verbose
+      - name: verify chunk
+        run: |
+          set -e
+          [ -s chunk-${{ matrix.job }}.mp4 ] || { echo "chunk missing"; exit 1; }
+          SZ=$(stat -c %s chunk-${{ matrix.job }}.mp4)
+          echo "chunk-${{ matrix.job }}.mp4 = $SZ bytes"
+          [ "$SZ" -gt 200000 ] || { echo "chunk suspiciously small"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.job }}
+          path: chunk-${{ matrix.job }}.mp4
+          retention-days: 1
+          compression-level: 0
+
+  captions:
+    name: captions (green screen)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - name: render captions clip
+        run: |
+          npx remotion render Kartun3DCaptions kartun-3d-captions-green.mp4 \
+            --scale=1.3333333333333333 --concurrency=2 --log=verbose
+      - name: verify captions clip
+        run: |
+          set -e
+          SZ=$(stat -c %s kartun-3d-captions-green.mp4)
+          echo "captions clip = $SZ bytes"
+          [ "$SZ" -gt 200000 ] || { echo "captions clip suspiciously small"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captions
+          path: kartun-3d-captions-green.mp4
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: publish (concat + audio + verify)
+    needs: [render, captions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+      - name: install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: concat chunks
+        run: |
+          set -e
+          ls -la chunks
+          : > list.txt
+          for i in $(seq 0 14); do
+            echo "file '$(pwd)/chunks/chunk-$i/chunk-$i.mp4'" >> list.txt
+          done
+          cat list.txt
+          ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i list.txt -c copy joined.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 joined.mp4
+      - name: mux audio (music +3 dB, sfx -6 dB, voice unchanged)
+        run: |
+          set -e
+          ffmpeg -hide_banner -loglevel error -i joined.mp4 -i audio/mix.mp3 \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -ar 48000 \
+            -shortest -movflags +faststart kartun-3d-1menit.mp4
+      - name: transcode delivery file (CRF 23, keeps 1440x2560, under the 50 MiB handoff limit)
+        run: |
+          set -e
+          mv kartun-3d-1menit.mp4 kartun-3d-1menit-master.mp4
+          ffmpeg -hide_banner -loglevel error -i kartun-3d-1menit-master.mp4 \
+            -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
+            -c:a copy -movflags +faststart kartun-3d-1menit.mp4
+          ls -la kartun-3d-1menit.mp4 kartun-3d-1menit-master.mp4
+      - name: ffprobe gate (1440x2560, 30/1, 60 s)
+        run: |
+          set -e
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration -of default=nw=1 kartun-3d-1menit.mp4
+          H=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 kartun-3d-1menit.mp4)
+          W=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 kartun-3d-1menit.mp4)
+          R=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 kartun-3d-1menit.mp4)
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 kartun-3d-1menit.mp4)
+          echo "w=$W h=$H fps=$R dur=$D"
+          [ "$W" = "1440" ] && [ "$H" = "2560" ] || { echo "SIZE GATE FAILED"; exit 1; }
+          [ "$R" = "30/1" ] || { echo "FPS GATE FAILED"; exit 1; }
+          awk -v d="$D" 'BEGIN{ if (d < 59.0 || d > 61.0) { print "DURATION GATE FAILED " d; exit 1 } }'
+      - name: loudness / sound-off check info
+        run: ffmpeg -hide_banner -i kartun-3d-1menit.mp4 -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kartun-3d-1menit
+          path: |
+            kartun-3d-1menit.mp4
+            kartun-3d-1menit-master.mp4
+            chunks/captions/kartun-3d-captions-green.mp4
+          retention-days: 14
+          compression-level: 0
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kartun3d-v2
+          name: "Si Penyapu (The Little Sweeper) - 3D cartoon short 60 s"
+          body: |
+            60 s vertical 3D cartoon short, 1800 frames @30fps, rendered by 15 parallel
+            GitHub Actions jobs (120 frames each), concatenated and muxed with the
+            original voice + score + SFX mix. 1440x2560 (2K vertical Shorts export).
+            `kartun-3d-1menit.mp4` is the delivery encode (1440x2560, CRF 23); the lossless-ish
+            master straight out of the chunk render is kept in the workflow artifacts, together
+            with the green-screen caption clip (`kartun-3d-captions-green.mp4`).
+          files: |
+            kartun-3d-1menit.mp4
+            chunks/captions/kartun-3d-captions-green.mp4

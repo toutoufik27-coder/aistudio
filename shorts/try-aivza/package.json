@@ -1,0 +1,15 @@
+{
+  "name": "try-aivza",
+  "version": "1.0.0",
+  "description": "**5 free agent skills that study any viral 3D Shorts style and rebuild it in code (Three.js).** They work in Google Antigravity, Claude Code and other agents that read `SKILL.md` files. No Blender, no After Effects and no graphics card needed.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.160.0"
+  }
+}

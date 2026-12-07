@@ -1,0 +1,6 @@
+refs/
+out/
+__pycache__/
+*.mp4
+node_modules/
+out/*.mp4

@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- AIVZA threejs-scenes template: vertical 3D Short, frame-exact seek(t). Fill in makeWorld() and SHOTS. -->
+<html><head><meta charset="utf-8"><title>3D Short</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}
+#txt{position:fixed;left:0;right:0;top:16%;text-align:center;font:900 96px/1.05 system-ui,Arial;color:#fff;
+text-shadow:0 6px 0 #000,0 0 24px rgba(0,0,0,.5);letter-spacing:-1px;pointer-events:none;padding:0 60px}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body><div id="txt"></div>
+<script type="module">
+import * as THREE from 'three';
+const W = 1080, H = 1920, LOOK = 'toon';          // 'toon' | 'pixel' | 'real'
+const DURATION = 10;                                // seconds
+// One entry per shot (paste from SHOTS.json). camera from/to are positions, lookAt is the target.
+const SHOTS = [
+  {start: 0.0, dur: 2.5, text: 'HOOK LINE', camera: {from: [0, 2, 9], to: [0, 1.6, 6], lookAt: [0, 1, 0], fov: 40}},
+  {start: 2.5, dur: 2.5, text: '',          camera: {from: [4, 1.5, 4], to: [3, 1.2, 3], lookAt: [0, 1, 0], fov: 35}},
+  {start: 5.0, dur: 2.5, text: 'THE TWIST', camera: {from: [0, 6, 6], to: [0, 4, 4], lookAt: [0, 0, 0], fov: 45}},
+  {start: 7.5, dur: 2.5, text: '',          camera: {from: [-3, 1, 2], to: [-2, 1, 1.5], lookAt: [0, 1, 0], fov: 30}},
+];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp3 = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p);
+
+const renderer = new THREE.WebGLRenderer({antialias: LOOK !== 'pixel', preserveDrawingBuffer: true});
+renderer.setPixelRatio(1);
+const scale = Math.min(innerWidth / W, innerHeight / H);
+renderer.setSize(W, H); renderer.domElement.style.width = W * scale + 'px'; renderer.domElement.style.height = H * scale + 'px';
+renderer.shadowMap.enabled = LOOK !== 'pixel';
+renderer.toneMapping = LOOK === 'real' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, W / H, .05, 500);
+// pixel look: render small, show big with nearest-neighbour
+const PIX = LOOK === 'pixel' ? new THREE.WebGLRenderTarget(W / 6, H / 6, {magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter}) : null;
+const quad = PIX ? new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({map: PIX.texture})) : null;
+const qScene = new THREE.Scene(), qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); if (quad) qScene.add(quad);
+
+// material preset
+function mat(color, o = {}) {
+  if (LOOK === 'real') return new THREE.MeshStandardMaterial({color, roughness: o.rough ?? .55, metalness: o.metal ?? 0});
+  if (LOOK === 'toon') return new THREE.MeshToonMaterial({color});
+  return new THREE.MeshLambertMaterial({color, flatShading: true});
+}
+// lights: key + fill + rim
+const key = new THREE.DirectionalLight(0xfff1dd, 2.4); key.position.set(-4, 7, 5); key.castShadow = true; scene.add(key);
+scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x3a2f28, .9));
+const rim = new THREE.DirectionalLight(0x9fc3ff, 1.2); rim.position.set(3, 3, -5); scene.add(rim);
+scene.background = new THREE.Color(0x8fb7e8);
+
+// ---------- the world: replace with your scene ----------
+const world = {};
+function makeWorld() {
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0x7ab36b)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.35, .9, 6, 12), mat(0xf2c14e)); body.position.y = 1; body.castShadow = true; scene.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.32, 24, 16), mat(0xffe0bd)); head.position.y = 1.85; head.castShadow = true; scene.add(head);
+  Object.assign(world, {body, head});
+}
+function animate(t) {               // everything is a function of t
+  world.body.position.y = 1 + Math.abs(Math.sin(t * 6)) * .08;
+  world.head.position.y = world.body.position.y + .85;
+  world.head.rotation.y = Math.sin(t * 1.5) * .4;
+}
+// ---------------------------------------------------------
+makeWorld();
+const txt = document.getElementById('txt');
+window.seek = t => {
+  const s = SHOTS.find(s => t >= s.start && t < s.start + s.dur) || SHOTS[SHOTS.length - 1];
+  const p = ease(clamp((t - s.start) / s.dur));
+  camera.position.set(...lerp3(s.camera.from, s.camera.to, p)); camera.fov = s.camera.fov || 40; camera.updateProjectionMatrix();
+  camera.lookAt(...s.camera.lookAt);
+  animate(t);
+  const tp = clamp((t - s.start) / .25); txt.textContent = s.text || ''; txt.style.opacity = tp; txt.style.transform = `scale(${.8 + .2 * tp})`;
+  if (PIX) { renderer.setRenderTarget(PIX); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(qScene, qCam); }
+  else renderer.render(scene, camera);
+};
+window.DURATION = DURATION; window.READY = true;
+if (!new URLSearchParams(location.search).has('render')) {   // live preview
+  const t0 = performance.now(); const loop = () => { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); }; loop();
+}
+</script></body></html>
