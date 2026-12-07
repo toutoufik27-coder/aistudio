@@ -592,7 +592,7 @@ async function loadMale() {
   for (const m of meshes) {
     const old = m.material, name = old.name;
     if (/Hair/.test(name)) { m.material = new THREE.MeshToonMaterial({ color: 0x2a2a30, map: old.map, gradientMap: grad }); continue; }
-    if (/Eye/.test(name)) { m.material = new THREE.MeshToonMaterial({ map: old.map, gradientMap: grad }); continue; }
+    if (/Eye/.test(name)) { m.material = new THREE.MeshToonMaterial({ map: old.map, gradientMap: grad, color: 0x8fe0a0 }); continue; }
     // body: colour regions by the dominant bone of each vertex
     const bones = m.skeleton.bones.map(x => x.name), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, col = new Float32Array(si.count * 3), cl = new Float32Array(si.count), ow = new Float32Array(si.count), lo = new Float32Array(si.count);
     for (let i = 0; i < si.count; i++) {
