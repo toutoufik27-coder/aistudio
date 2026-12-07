@@ -16,7 +16,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applicatio
   const grab = async t => Buffer.from((await pg.evaluate(t => { window.seek(t); return document.getElementById('c').toDataURL('image/jpeg', 0.93); }, t)).split(',')[1], 'base64');
   if (stills) { for (const t of stills.split(',')) { for (let k = 8; k >= 1; k--) await pg.evaluate(t => window.seek(t), +t - k / FPS); fs.writeFileSync(path.join(ROOT, `out/s_${t}.jpg`), await grab(+t)); } }
   else { const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-r', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
-    for (let i = 0; i < 10 * FPS; i++) { const buf = await grab(i / FPS); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); if (i % 120 === 0) console.log('frame', i); }
+    const N = Math.round((await pg.evaluate('window.DUR')) * FPS); for (let i = 0; i < N; i++) { const buf = await grab(i / FPS); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); if (i % 120 === 0) console.log('frame', i); }
     ff.stdin.end(); await new Promise(r => ff.on('close', r)); }
   if (errs.length) console.error('PAGE ERRORS', errs.slice(0, 5));
   await b.close(); srv.close(); console.log('done');

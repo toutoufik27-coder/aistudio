@@ -18,3 +18,10 @@ The approved 9-shot multi-angle edit from `shorts/char-lab`, with a 3D toon char
 ## Explainer cut (2026-12-07)
 
 - `HERO=male CUT=explain node render.cjs out/explain.mp4`: ability-explainer test with on-screen Arabic text (no voice), an energy meter at 0%, a bullet-time freeze with labelled arrows, and the same punch ending.
+
+## Episode cut (`CUT=episode`, 62 s)
+
+An original explainer of a power from an anime character, with the real science behind it (no voice; Algerian-darija on-screen captions, word by word).
+Inspired by a reference video the user supplied (`IMG_9146.MP4`, not stored); script, order, and visuals are our own. Our fighter stands in; the character is named in text only, and Gojo appears only as a black silhouette.
+Render: `HERO=male CUT=episode node render.cjs out/episode-toji.mp4`.
+Sources checked 2026-12-07: Schuelke et al. 2004, NEJM (pubmed 15215484); MedlinePlus, myostatin-related muscle hypertrophy; Grobet 1997 and Kambadur 1997 (Belgian Blue myostatin, pubmed 9314496, 9356471); Toji's Heavenly Restriction (The Mary Sue, Dexerto, Sportskeeda).
