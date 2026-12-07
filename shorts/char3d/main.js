@@ -200,7 +200,51 @@ const SHOTS = [
   { a: 6.6, b: 7.6, s0: 5.22, rate: 0.8, cam: (u, x) => [V3(rootX(5.25) + 4.0 - 0.5 * u, 0.35, 3.2), V3(rootX(5.25) + 1.3, 0.7, 0.3), 48, -0.04] },
   { a: 7.6, b: 10.0, s0: 6.02, rate: 1.0, fx: 'hero', cam: (u, x) => { const e = ease(u); return [V3(x + lerp(2.4, 1.5, e), lerp(0.35, 0.85, e), lerp(2.6, 1.6, e)), V3(x + 0.35, lerp(1.2, 1.35, e), 0), lerp(46, 38, e), lerp(0.06, -0.03, e)]; } },
 ];
-const IMPACT = 6.6 + (LANDT - 5.22) / 0.8, PUNCH_F = 7.6 + (6.45 - 6.02) + 0.23;
+// explainer cut: same grammar, plus a bullet-time freeze with arrows and on-screen text (no voice)
+const AR = '"DejaVu Sans", sans-serif';
+const EXPL = [
+  { a: 0.0, b: 1.2, s0: 0.0, rate: 0.8, fx: 'glint', txt: ['قوة بلا طاقة', 'شرح القدرة'], cam: SHOTS[0].cam },
+  { a: 1.2, b: 2.2, s0: 0.95, rate: 1.0, fx: 'meter', cam: SHOTS[1].cam },
+  { a: 2.2, b: 3.6, s0: 1.95, rate: 1.0, fx: 'speed meter', txt: ['١ — الجسد وحده', 'لا تقنية ولا طاقة'], cam: SHOTS[3].cam },
+  { a: 3.6, b: 5.6, s0: 3.0, rate: 0.0, fx: 'freeze', txt: ['٢ — كيف يتحرك؟', 'لقطة مجمّدة'], cam: (u, x) => { const a = lerp(Math.PI * 0.5, Math.PI * 0.12, ease(u)), r = lerp(3.4, 2.6, ease(u));
+    return [V3(x + r * Math.cos(a), lerp(1.3, 0.9, u), r * Math.sin(a)), J.chest.clone(), 44, 0]; } },
+  { a: 5.6, b: 6.4, s0: 4.3, rate: 0.5, fx: 'focus', txt: ['٣ — قفزة واحدة', ''], cam: SHOTS[5].cam },
+  { a: 6.4, b: 7.2, s0: 5.22, rate: 0.8, cam: SHOTS[7].cam },
+  { a: 7.2, b: 10.0, s0: 6.02, rate: 1.0, fx: 'hero', txt: ['٤ — ضربة قبل أن تُرى', ''], cam: SHOTS[8].cam },
+];
+const CUT = location.search.includes('cut=explain') ? EXPL : SHOTS;
+const filmAt = sv => { for (const x of CUT) if (x.rate > 0) { const f = x.a + (sv - x.s0) / x.rate; if (f >= x.a && f < x.b) return f; } return -9; };
+const IMPACT = filmAt(LANDT), PUNCH_F = filmAt(6.45 + 0.25 / 1.1);
+const BANNER = CUT === EXPL ? { t: 8.6, text: 'قوة خالصة', font: `bold 150px ${AR}` } : { t: 8.35, text: 'LEAP.', font: '900 230px "Inter Display", Inter, sans-serif' };
+function paperText(f, sh) {
+  if (!sh.txt) return; const t = f - sh.a, k = back(clamp(t / 0.25)), [big, small] = sh.txt;
+  g.save(); g.translate(W / 2, H * 0.115); g.rotate(-0.025); g.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); g.globalAlpha = clamp(t / 0.08);
+  g.fillStyle = '#f3e6c8'; g.strokeStyle = '#16110f'; g.lineWidth = 7; g.beginPath(); g.moveTo(-470, -95); g.lineTo(465, -88); g.lineTo(478, small ? 120 : 70); g.lineTo(-462, small ? 128 : 78); g.closePath(); g.fill(); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#16110f'; g.font = `bold 92px ${AR}`; const bw = g.measureText(big).width; if (bw > 860) g.font = `bold ${Math.floor(92 * 860 / bw)}px ${AR}`; g.fillText(big, 0, -14);
+  if (small) { g.fillStyle = '#b3141f'; g.font = `bold 50px ${AR}`; g.fillText(small, 0, 78); }
+  g.restore();
+}
+function meter(f) {
+  const x = W - 330, y = H * 0.26; g.save(); g.translate(x + 290, y); g.scale(1.45, 1.45); g.translate(-(x + 290), -y); g.fillStyle = 'rgba(15,12,20,.78)'; g.strokeStyle = '#f3e6c8'; g.lineWidth = 4; g.fillRect(x, y, 290, 120); g.strokeRect(x, y, 290, 120);
+  g.fillStyle = '#f3e6c8'; g.font = `bold 40px ${AR}`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('الطاقة', x + 270, y + 34);
+  g.strokeRect(x + 20, y + 70, 250, 30); const on = Math.floor(f * 4) % 2 === 0;
+  g.fillStyle = on ? '#ff3b30' : '#7a1a14'; g.font = 'bold 44px "Inter Display", sans-serif'; g.textAlign = 'left'; g.fillText('0%', x + 22, y + 34); g.restore();
+}
+function arrowTo(ax, ay, bx, by, label, alpha) {
+  g.save(); g.globalAlpha = alpha; g.lineCap = 'round';
+  for (const [c, w] of [['#16110f', 16], ['#fffaf0', 8]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    const a = Math.atan2(by - ay, bx - ax); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - 40 * Math.cos(a - 0.5), by - 40 * Math.sin(a - 0.5)); g.moveTo(bx, by); g.lineTo(bx - 40 * Math.cos(a + 0.5), by - 40 * Math.sin(a + 0.5)); g.stroke(); }
+  g.font = `bold 46px ${AR}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(label).width + 40, lx = clamp(ax, tw / 2 + 20, W - tw / 2 - 20), ly = ay;
+  g.fillStyle = '#16110f'; g.fillRect(lx - tw / 2, ly - 38, tw, 76); g.fillStyle = '#ffd34d'; g.fillText(label, lx, ly + 2); g.restore();
+}
+function freezeOverlay(f, sh) {
+  const t = f - sh.a;
+  g.save(); g.strokeStyle = 'rgba(220,240,255,.12)'; g.lineWidth = 2; for (let x = 0; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.restore();
+  const foot = scr(J.leftFoot), hip = scr(J.hips), head = scr(J.head), hand = scr(J.rightHand);
+  if (foot) arrowTo(foot.x + 220, foot.y - 230, foot.x + 10, foot.y - 10, 'دفع القدم', clamp((t - 0.2) / 0.2));
+  if (hip && head) arrowTo(hip.x - 200, hip.y - 260, head.x + (head.x - hip.x) * 0.3, head.y + (head.y - hip.y) * 0.3, 'الوزن للأمام', clamp((t - 0.7) / 0.2));
+  if (hand) arrowTo(hand.x - 140, hand.y + 260, hand.x, hand.y + 20, 'الذراع للتوازن', clamp((t - 1.2) / 0.2));
+}
 
 // ---------- 2D overlays (from char-lab) ----------
 const scr = p => { const v = p.clone().project(cam); return v.z > 1 ? null : { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
@@ -212,18 +256,18 @@ function focusLines(f, cx, cy, inner, alpha) { const r = rnd(Math.floor(f * 20) 
   for (let i = 0; i < 90; i++) { const a = r() * Math.PI * 2, w = 0.004 + r() * 0.012, r0 = inner * (0.9 + r() * 0.6), r1 = 2000;
     g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a - w) * r1, cy + Math.sin(a - w) * r1); g.lineTo(cx + Math.cos(a + w) * r1, cy + Math.sin(a + w) * r1); g.closePath(); g.fill(); } }
 function banner(f) {
-  const t = f - 8.35; if (t < 0) return; const k = back(clamp(t / 0.35)), y = H * 0.87;
+  const t = f - BANNER.t; if (t < 0) return; const k = back(clamp(t / 0.35)), y = H * 0.87;
   g.save(); g.translate(W / 2, y); g.rotate(-0.07); g.scale(lerp(1.6, 1, k), lerp(1.6, 1, k)); g.globalAlpha = clamp(t / 0.08);
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-470, -120, 960, 260);
   g.fillStyle = '#f3e6c8'; g.strokeStyle = '#16110f'; g.lineWidth = 8; g.beginPath(); g.moveTo(-500, -140); g.lineTo(490, -128); g.lineTo(505, 118); g.lineTo(-488, 132); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = '#d42a2a'; g.fillRect(-470, 70, 940, 26);
-  g.font = '900 230px "Inter Display", Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#16110f'; g.fillText('LEAP.', 0, -18);
+  g.font = BANNER.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#16110f'; g.fillText(BANNER.text, 0, -18);
   g.restore(); if (t < 2 / 60) { g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, 0, W, H); }
 }
 
 // ---------- frame ----------
 function frame(f) {
-  f = clamp(f, 0, 9.999); const sh = SHOTS.find(x => f >= x.a && f < x.b) || SHOTS[SHOTS.length - 1];
+  f = clamp(f, 0, 9.999); const sh = CUT.find(x => f >= x.a && f < x.b) || CUT[CUT.length - 1];
   const s = sh.s0 + (f - sh.a) * sh.rate, fq = sh.a + Math.floor((f - sh.a) * 12 + 1e-6) / 12, sq = sh.s0 + (fq - sh.a) * sh.rate;
   const x = rootX(s); charRoot.position.set(x, airY(s), 0);
   applyPose(poseAt(sq), s); charRoot.updateMatrixWorld(true); readJoints();
@@ -231,7 +275,7 @@ function frame(f) {
   fov *= 1 - 0.09 * (1 - easeOut(clamp((f - sh.a) / 0.13)));
   let shake = f >= IMPACT && f < IMPACT + 0.6 ? 0.09 * Math.exp(-(f - IMPACT) * 7) : 0;
   if (f >= PUNCH_F && f < PUNCH_F + 0.5) shake += 0.06 * Math.exp(-(f - PUNCH_F) * 8);
-  if (sh.fx === 'speed') shake += 0.012;
+  if ((sh.fx || '').includes('speed')) shake += 0.012;
   if (shake) pos.add(V3(Math.sin(f * 91) * shake, Math.sin(f * 77 + 1) * shake, Math.sin(f * 63 + 2) * shake));
   cam.position.copy(pos); cam.up.set(0, 1, 0); cam.lookAt(tgt); cam.rotateZ(roll); cam.fov = fov; cam.updateProjectionMatrix();
   // dust
@@ -244,9 +288,11 @@ function frame(f) {
   for (const sm of SMOKE) { const { x: sx, z, i } = sm.userData; sm.position.set(sx + Math.sin(s * 0.6 + i * 0.9) * i * 0.8 + i * 1.2, 2 + i * 4.2, z); sm.scale.setScalar(6 + i * 2.2); }
   updateScarf(s); for (const sh of LOOSE_SH) sh.uniforms.uT.value = s;
   renderer.render(scene, cam);
-  g.drawImage(renderer.domElement, 0, 0);
+  const FX = sh.fx || '';
+  if (FX.includes('freeze')) g.filter = 'grayscale(1) sepia(.5) hue-rotate(170deg) saturate(1.8) contrast(1.15) brightness(.95)';
+  g.drawImage(renderer.domElement, 0, 0); g.filter = 'none';
   // overlays
-  if (sh.fx === 'speed') speedLines(f);
+  if ((sh.fx || '').includes('speed')) speedLines(f);
   if (sh.fx === 'focus') { const c = scr(J.chest); if (c) focusLines(f, c.x, c.y, 520, 0.22); }
   if (f >= PUNCH_F && f < PUNCH_F + 0.45) { const c = scr(J.rightHand); if (c) { const t = (f - PUNCH_F) / 0.45; focusLines(f, c.x, c.y, 260 + 500 * t, 0.45 * (1 - t));
     g.strokeStyle = `rgba(255,250,235,${0.9 * (1 - t)})`; g.lineWidth = 26 * (1 - t) + 4; g.beginPath(); g.ellipse(c.x, c.y, 60 + 520 * easeOut(t), 40 + 360 * easeOut(t), -0.3, 0, 7); g.stroke(); } }
@@ -257,6 +303,9 @@ function frame(f) {
   const inv = (f >= IMPACT && f < IMPACT + 0.06) || (f >= PUNCH_F && f < PUNCH_F + 0.05);
   if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
   else if ((f >= IMPACT + 0.06 && f < IMPACT + 0.12) || (f >= PUNCH_F + 0.05 && f < PUNCH_F + 0.1)) { g.fillStyle = 'rgba(255,240,210,.5)'; g.fillRect(0, 0, W, H); }
+  if (FX.includes('meter')) meter(f);
+  if (FX.includes('freeze')) freezeOverlay(f, sh);
+  paperText(f, sh);
   banner(f);
   g.globalAlpha = 0.06; const o = rnd(Math.floor(f * 60) + 1); g.drawImage(NOISE, -o() * 512, -o() * 512, W + 1024, H + 1024); g.globalAlpha = 1;
   const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,5,10,.5)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);

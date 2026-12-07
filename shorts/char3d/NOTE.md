@@ -14,3 +14,7 @@ The approved 9-shot multi-angle edit from `shorts/char-lab`, with a 3D toon char
 - Body: `models/male/` = Quaternius "Universal Base Characters", `Superhero_Male_FullBody` (gltf + textures), copied from github.com/ryanfitzpatrickio/threejs-playground (`assets-source/universal-base-characters/gltf`). Quaternius states these are CC0; not verified from that repo. Same skeleton as the motion library, so the clips play without retargeting.
 - Rejected male sources (licence metadata forbids commercial use, modification or violence): memelotsqui/character-assets "neurohacker" (Webaverse), m3-org/loot-assets "anata". VRoid AvatarSample_B is permissive but female.
 - The design is an original archetype, not a copy of any anime character (the user asked for a known character; declined for copyright).
+
+## Explainer cut (2026-12-07)
+
+- `HERO=male CUT=explain node render.cjs out/explain.mp4`: ability-explainer test with on-screen Arabic text (no voice), an energy meter at 0%, a bullet-time freeze with labelled arrows, and the same punch ending.
