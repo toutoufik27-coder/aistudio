@@ -5,7 +5,7 @@ History told as a miniature war diorama on a table, seen through a macro lens. N
 ## Rules
 - **World:** a warm sand tabletop diorama (sandbags, toy tanks, rocks), low golden sun from one side, long shadows, light haze. *(fahniazz diorama)*
 - **Lens:** macro depth of field, tilt-shift feel; wides from a high table-top angle (about 20-35 degrees down), close-ups at eye level of the characters. *(fahniazz diorama)*
-- **Cast:** our own round ball soldiers. Each is a cream ball with a coloured band, a cap and a scarf in its side's colour. A white paper-cutout rim and a thin dark ink edge go around every character. *(fahniazz paperEdge + fun-isometric outline)* Never a real country's flag or another channel's characters.
+- **Cast:** full-body characters with arms, hands, legs and faces that act; 2D is fine. To be designed from the research. (Ball characters dropped by the user, 2026-12-07.)
 - **Camera:** never still; one slow move per shot. *(stick-figure, rail templates)*
 - **The turn:** once per film the picture freezes and becomes a blueprint sheet: blue paper, white ink lines, numbered parts with leader lines, the "but... so..." beat. *(blueprint, exploded-view)*
 - **Impacts:** slow motion with a burst of glowing dust dots. *(zach-d-films, cool-particles)*
@@ -15,4 +15,4 @@ History told as a miniature war diorama on a table, seen through a macro lens. N
 - **Rendering:** a virtual clock, one exact frame at a time. *(frame-capture)*
 
 ## Palette
-Sand #D9A066, haze #E9B77A, olive #5B6B3A, ink #1B1B1B, paper #F7F1E3, blueprint #1E4E8C, side colours: green band #2F6B4F, red scarf #C0392B.
+Sand #D9A066, haze #E9B77A, olive #5B6B3A, ink #1B1B1B, paper #F7F1E3, blueprint #1E4E8C, 
